@@ -1,0 +1,236 @@
+BO3 RNG TOOL - Black Ops 3 zombies
+==================================
+
+WHAT IT DOES
+Black Ops 3 picks its random seed from your PC's uptime, in milliseconds, when the map loads
+or restarts. The tool notes when you restart, you mark the few things you see early, and it
+works out the seed. Then it tells you the rest: whether the sure snow is on round 4 or 5,
+the drone parts, the records, the gramophone and the church torches.
+A restart timer can tell you when to press for the start you want.
+
+SHADOWS OF EVIL
+Press Map at the top right to switch between Origins, Shadows of Evil, Zetsubou No Shima, Der
+Eisendrache, Gorod Krovi and Revelations. Each map keeps its own games, and the tool opens the map
+you used last. Shadows of Evil starts with your restart
+key and marking keys from Origins.
+  - Mark with the four keys, in this order: who you are, your spawn side, the
+    Waterfront perk, the Footlight perk, the first box, the power-up in spawn. Key 4 skips a step,
+    except for the character, which has four choices. For the spawn, key 1 is left and key 2 is
+    right. For a perk, key 1 is
+    Juggernog, key 2 Speed Cola and key 3 Double Tap. The third place follows from the other two.
+  - The broken bottle at each district's entrance shows its perk machine: red is Juggernog,
+    green Speed Cola, orange Double Tap.
+  - Spawn side: look at the buyable door to the Junction (750 points). Left is the side with the
+    wall that the beast can break.
+  - With the first four marks the tool has one single seed about 4 times in 10, with the box 7
+    times in 10, with all six 9 times in 10, and that seed is right about 99 times in 100 (simulated
+    restarts, if the scripts are read right). Otherwise a sign of the sword code settles it.
+  - The right side shows the odds for the first Parasite and Meatball rounds, and every sword code
+    that is still possible with its odds.
+  - If nothing fits your usual delay, the tool takes it as a longer one and looks further, 1 ms at
+    a time, up to 175 ms. Only past that does it say that something doesn't fit. This goes for
+    every map.
+  - Checked against real loads: the perk machines and the sword code (5 of 5) and the character
+    (4 of 4 restarts), and in marked games the spawn side (8 of 8) and first box (5 of 5). Read from the
+    game's scripts, not checked yet: the spawn power-up and the rounds.
+  - Solo restarts only, like Origins. There is no restart timer for this map yet.
+
+ZETSUBOU NO SHIMA
+From the game's scripts and map file, then checked against 9 marked games.
+  - Mark with the four keys, in this order: who you are, your spawn spot, the first box, the
+    symbol on the skull pedestal at spawn. Key 4 skips the box step. If you preset your
+    character, that step is left out.
+  - The four spawn spots are in a row, about two steps apart. Left and right are as you face when
+    you load in.
+  - The first box is at the crash site (key 1) or the ruins (key 2).
+  - The skull pedestal at spawn shows one of four symbols, drawn on the buttons as the game draws
+    them. Key 1 is two nails over an arrowhead, key 2 three rows of 3, 2 and 1, key 3 two nails
+    one over the other, key 4 two rows of three.
+  - Once the seed is found, the bottom of the middle also draws the symbols of the other three
+    pedestals: crash site, docks and the bunker's KT-4 lab. All four are different.
+  - The right side shows the odds for the first spider round (5, 6 or 7), and every set of three
+    challenges that is still possible with its odds and its own first spider round.
+  - With the first four marks one single set of challenges is left about 73 times in 100, and the
+    top set is the right one about 90 times in 100 (simulated
+    restarts).
+  - If more than one set is left, mark one of your challenges and the tool settles it.
+  - Checked in marked games: the character, spawn, box and symbol fit in all 9, and all three
+    challenges in all 6 games that had them marked. Not checked yet: the first spider
+    round.
+  - Solo restarts only.
+
+DER EISENDRACHE (NEW)
+From the game's scripts and map file, then checked against 12 marked games. The page is made to find the first
+special round, the dogs on round 5 or 6.
+  - Mark with the four keys, in this order: your spawn spot, who you are (left out if you preset
+    your character), the painting in the KRM-262 room below the Clock Tower, the first box, the
+    painting upstairs in the Great Hall. Key 4 skips the box step.
+  - The paintings are Wolf Bow ones. They are there from the start, and you don't need the bow to
+    look at them. Key 1 is the King on his throne, key 2 the King on his horse, key 3 the battle
+    with the monsters, key 4 the King dead with arrows in him.
+  - The spawn spots are two rows of two. Left and right are as you face when you load in.
+  - The right side shows the odds for the first special round. Its top round is right 79 times in
+    100 with the spawn and character, 92 with the KRM painting, 96 with the box and 98 with the
+    Great Hall painting (simulated restarts with a steady delay).
+  - Checked in marked games: the spawn, character, box and both paintings fit together in 11 of 12,
+    each with a delay of 13 to 59 ms. Not checked yet: the round of the dogs itself.
+  - Solo restarts only.
+
+GOROD KROVI (NEW, NOT CHECKED IN THE GAME YET)
+  - Look at your three challenges on your gravestone in spawn first and click them. They have more
+    choices than there are keys. The keys do the character, the spawn spot and the first box.
+  - With the character, spawn and the three challenges the tool has one single seed 99 times in
+    100, before you leave spawn (simulated restarts, if the scripts are read right).
+  - The spawn spots are in a row, left to right as you face when you load in.
+  - Then it tells you the air valves: which ones to turn, and how often, from the setting they
+    start in. If you turned one already, count that turn too. It also gives the box route, the
+    first Wunderfizz and how many drinks it gives there, and the shield parts.
+  - The first drone round has two possible answers in the scripts. The window shows both.
+  - Solo restarts only.
+
+REVELATIONS (NEW)
+From the game's scripts and map file, then corrected with real loads. The page is made to find
+the Keeper flag and the shadow rune.
+  - Mark with the four keys, in the order you walk:
+      your spawn spot: key 1 Box (far left as you load in), key 2 Back left, key 3 Back right,
+      key 4 Flowers (far right),
+      who you are (left out if you preset your character),
+      the first box: key 1 Origins (the lower spot), key 2 inside Shangri-La,
+      the dragon's jaw for the shield, on a wall outside the pyramid room: key 1 spawn 1 (nearest
+      the VMP), key 2 spawn 2 (nearest the M1927), key 3 spawn 3 (nearest the Kuda),
+      the Keeper gem: key 1 Statues (the room with the Shangri-La box), key 2 MPD, key 3 Kino.
+    Key 4 skips a step from the box on. Hold it to go back.
+  - The right side shows the odds for the Keeper flag, the shadow rune and the first chaos round (5
+    or 6), and below that every combination that is still possible.
+  - The Keeper head is in the middle, below the gem. Click it if you find it. The other three runes
+    are at the bottom, under "More the seed decides".
+    A rune spot is where you bring the Gateworm.
+    Shadow rune: Shangri-La is by Stamin-Up, DE Deep is the statue room with the Shangri-La box.
+  - Checked: with one seed per game, everything on the page and both rounds fit 3 marked restarts,
+    each with a delay of 35 to 41 ms.
+  - Simulated restarts with a steady delay: the top flag spot is right in 86 of 100 with the
+    character, spawn and box, 95 with the jaw and 98 with the gem. The shadow rune is about the
+    same. If two spots are left, mark any rune you find.
+  - The spots are named after the nearest wall weapon, perk or door in the map file.
+  - Solo restarts only.
+
+The rest of this file is about Origins.
+
+WHAT IT DOESN'T DO
+It doesn't read or change the game, press keys for you, or use the internet. It only checks
+whether your restart key, your marking keys (and Esc, for the Menu choices) are down and reads the PC's uptime.
+It saves your games in small text files next to the tool, one for each map. Check the rules
+before you use it for a record run.
+
+CHECKED AGAINST REAL LOADS
+The roll order in this tool fits 5 loads in a row and one more normal restart. In about 20 more
+restarts the seed was mostly the PC's uptime 30 to 48 ms after the restart key, sometimes 17 to
+61. The parts sometimes come one roll late, because one timer in the game makes an extra roll
+every 0.5 to 1 second. The seed decides when, and the tool works that out for each seed. It gives
+the right parts in all 19 marked games that could be pinned down.
+It is made for solo RESTARTS with a restart key. The first load from the lobby picks some
+things at other rolls, so don't use the tool for that one.
+
+START IT
+  1. Right-click the zip, choose Properties, tick Unblock if it is there, press OK.
+  2. Unzip it to a normal folder, such as Documents. Don't run it from inside the zip.
+  3. Double-click "BO3 RNG Tool.exe". Windows 10 or 11, nothing to install. It isn't signed, so
+     Windows may say "unknown publisher". If you trust where you got it: More info, Run anyway.
+  4. Pick your restart key at the top left.
+If the tool doesn't notice your key and the game runs as administrator, run the game normally.
+
+THE WINDOW
+  - It has no Windows title bar. Drag any empty spot to move it. Minimize, fill the screen and
+    close are at the top right. A double click on an empty spot fills the screen too.
+  - Drag an edge or corner to make it bigger or smaller. Everything in it grows or shrinks along.
+    "Normal size" at the bottom brings it back.
+  - The Transparency slider at the bottom lets you see the game through the window, up to 80%.
+    With Stay on top it stays over the game, if the game runs in a window or borderless.
+  - The tool remembers size, place and transparency, for all maps.
+
+YOUR RESTART KEY
+  - If your game has a console: bind F5 fast_restart, then pick F5 in the tool. Some players
+    report that this bind does nothing for them in Black Ops 3. Then use the pause menu.
+  - Pause menu: count your presses after Esc until the restart is confirmed. If the second
+    click confirms it, pick "Menu: 2nd click after Esc". Enter and Space work the same way.
+    Restart the same way every time.
+  - The tool counted something that wasn't a restart? Press Not a restart.
+
+YOUR GAMES
+The restart delay starts at 35 ms, give or take 25. Your last 20 marked games refine it, using
+everything you marked in them; older ones no longer count. The range can get narrower than that,
+not wider, and it never goes below 0 ms. That is the Auto setting. To choose the range yourself,
+pick a number in the "Give or take" list on the left, 5 to 100 ms. It then stays at that number
+around your usual delay, whatever you mark. Wider: slow restarts still count as normal, but more
+seeds can fit at first. Each map has its own setting.
+The left column shows the range, and warns you if your games
+don't fit. Restarting from the pause menu can take a different time: mark 3 or 4 games well so
+the tool can learn it.
+
+RESTARTING FOR ONE CHARACTER
+Pick "Always ..." in the list next to "Who are you?". The tool then fills that character in after
+every restart, and your marking keys start at the next step. Each map has its own choice. You can
+still click another character in a single game. A restart where you mark nothing else isn't kept,
+so the ones where you got someone else don't confuse the tool. "Ask every time" turns it off.
+
+EVERY GAME
+  1. Use the marking keys below, or click: character, spawn, first box, whether a
+     shield part is by the Generator 3 wall gun (yes or no), ice record.
+  2. The left column says "Seed found", or what helps most to look at next.
+  - The tool first looks at the seeds inside your usual restart delay, such as 10 to 60 ms. If
+    none of those agrees with all your marks, it goes out 1 ms at a time on both sides, never
+    below 0, and stops at the first seed that does. It tells you when it had to.
+    A match more than 30 ms past the range usually means a wrong mark, and it says so.
+  - As soon as only one seed fits, the tool takes it as the seed and shows all its
+    answers in green. Something is elsewhere? Mark it, and the tool drops that seed and looks
+    again. With fewer than the 5 key marks, a single match is wrong about half the time.
+  - Seed rolls (bottom left) is on: the tool works out at which rolls each seed picks the
+    parts and snow, so each seed has one answer and any mark that differs rules it
+    out. Turn it off to allow for a roll early or late instead.
+  - Click a spot if the item is there. Right-click it if you looked and it isn't there.
+  - Green spots are likely. The darker the background, the less sure the tool is.
+  - The right side shows the weather of round 5: snow for sure, or left to chance because the sure
+    snow is on round 4.
+
+MARKING KEYS
+Four keys, F2 to F5 at first, stand for options 1 to 4 of whatever comes next. They work while
+the game is in front, and the next step moves up by itself:
+                 key 1            key 2                  key 3                 key 4
+  Character      Dempsey          Nikolai                Richtofen             Takeo
+  Spawn          by the wall gun  by the table with the  by the window, facing by the box spot,
+                                  drone brain            the table             facing the wall gun
+  First box      Generator 3      Generator 2            nothing               skip
+  Shield part    yes, it is by    no, it isn't there     nothing               skip
+  at Generator 3 the wall gun
+  Ice record     right of the     shelf nearest the      shelf nearest the     skip
+  (Tank Station) box spot         GobbleGums             Wunderfizz
+  - Want another order? Press Order, or Change order on the other maps, next to "Marking keys".
+    Move the steps up or down. Each map keeps its own order, and "Normal order" brings the first
+    one back. The orders in this file are the normal ones.
+  - Pressed the wrong one? Hold key 4 for half a second to go back one step.
+  - A restart starts again at the first step. Anything you clicked already is passed over.
+  - Change the keys at the bottom left. The game sees them too, so pick keys it doesn't use.
+
+RESTART TIMER
+  1. Press Restart timer, then What I want. Click the spots you'd like, more than one in a
+     row if you don't mind which.
+  2. Pick a moment from the list. It shows your real chance.
+  3. Restart on the long beep. In the pause menu, wait on the last confirm.
+  4. Mark what you find. The left column says keep it or restart.
+After 5 timed presses it makes up for you being early or late. Practice counts too, but your
+key still restarts the game.
+
+HOW OFTEN IT IS RIGHT (600 simulated restarts, give or take 12 ms, no games marked before)
+  Marked in the new game                parts, records, torches   snow 4 or 5
+  character and spawn                   66%                       75%
+  the same, plus first box              75%                       79%
+  the same, plus shield yes or no       83%                       86%
+  the same, plus ice record             94%                       97%
+
+IF SOMETHING IS OFF
+  - "Something doesn't fit": check your marks. One wrong mark is enough.
+  - Start over: press Forget all games twice, or delete origins_rng_games.txt
+    (shadows_rng_games.txt for Shadows of Evil, zetsubou_rng_games.txt for Zetsubou No Shima,
+    eisendrache_rng_games.txt for Der Eisendrache, gorod_rng_games.txt for Gorod Krovi,
+    revelations_rng_games.txt for Revelations).
+  - The window doesn't fit: drag a corner to make it smaller.
