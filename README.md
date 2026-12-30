@@ -9,4 +9,4 @@ Windows tools that work out the random seed of a Call of Duty Zombies game from 
 
 Finished programs are under Releases. The folders hold only the source code.
 
-The tools don't read or change the game, send key presses, or use the internet. They check whether the keys you picked are down and read the PC's uptime. Check your leaderboard's rules before using them in a record run.
+The tools don't read/change the game or play for you.
