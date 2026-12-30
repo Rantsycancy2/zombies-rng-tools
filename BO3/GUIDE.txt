@@ -4,9 +4,7 @@ BO3 RNG TOOL - Black Ops 3 zombies
 WHAT IT DOES
 Black Ops 3 picks its random seed from your PC's uptime, in milliseconds, when the map loads
 or restarts. The tool notes when you restart, you mark the few things you see early, and it
-works out the seed. Then it tells you the rest: whether the sure snow is on round 4 or 5,
-the drone parts, the records, the gramophone and the church torches.
-A restart timer can tell you when to press for the start you want.
+works out the seed. Then it tells you the rest.
 
 SHADOWS OF EVIL
 Press Map at the top right to switch between Origins, Shadows of Evil, Zetsubou No Shima, Der
@@ -33,7 +31,7 @@ key and marking keys from Origins.
   - Checked against real loads: the perk machines and the sword code (5 of 5) and the character
     (4 of 4 restarts), and in marked games the spawn side (8 of 8) and first box (5 of 5). Read from the
     game's scripts, not checked yet: the spawn power-up and the rounds.
-  - Solo restarts only, like Origins. There is no restart timer for this map yet.
+  - Solo restarts only.
 
 ZETSUBOU NO SHIMA
 From the game's scripts and map file, then checked against 9 marked games.
@@ -76,17 +74,7 @@ special round, the dogs on round 5 or 6.
     each with a delay of 13 to 59 ms. Not checked yet: the round of the dogs itself.
   - Solo restarts only.
 
-GOROD KROVI (NEW, NOT CHECKED IN THE GAME YET)
-  - Look at your three challenges on your gravestone in spawn first and click them. They have more
-    choices than there are keys. The keys do the character, the spawn spot and the first box.
-  - With the character, spawn and the three challenges the tool has one single seed 99 times in
-    100, before you leave spawn (simulated restarts, if the scripts are read right).
-  - The spawn spots are in a row, left to right as you face when you load in.
-  - Then it tells you the air valves: which ones to turn, and how often, from the setting they
-    start in. If you turned one already, count that turn too. It also gives the box route, the
-    first Wunderfizz and how many drinks it gives there, and the shield parts.
-  - The first drone round has two possible answers in the scripts. The window shows both.
-  - Solo restarts only.
+GOROD KROVI (Placeholder Nothing to Gain)
 
 REVELATIONS (NEW)
 From the game's scripts and map file, then corrected with real loads. The page is made to find
@@ -122,38 +110,20 @@ whether your restart key, your marking keys (and Esc, for the Menu choices) are 
 It saves your games in small text files next to the tool, one for each map. Check the rules
 before you use it for a record run.
 
-CHECKED AGAINST REAL LOADS
-The roll order in this tool fits 5 loads in a row and one more normal restart. In about 20 more
-restarts the seed was mostly the PC's uptime 30 to 48 ms after the restart key, sometimes 17 to
-61. The parts sometimes come one roll late, because one timer in the game makes an extra roll
-every 0.5 to 1 second. The seed decides when, and the tool works that out for each seed. It gives
-the right parts in all 19 marked games that could be pinned down.
-It is made for solo RESTARTS with a restart key. The first load from the lobby picks some
-things at other rolls, so don't use the tool for that one.
-
 START IT
   1. Right-click the zip, choose Properties, tick Unblock if it is there, press OK.
   2. Unzip it to a normal folder, such as Documents. Don't run it from inside the zip.
   3. Double-click "BO3 RNG Tool.exe". Windows 10 or 11, nothing to install. It isn't signed, so
-     Windows may say "unknown publisher". If you trust where you got it: More info, Run anyway.
+     Windows may say "unknown publisher".
   4. Pick your restart key at the top left.
 If the tool doesn't notice your key and the game runs as administrator, run the game normally.
 
 THE WINDOW
-  - It has no Windows title bar. Drag any empty spot to move it. Minimize, fill the screen and
-    close are at the top right. A double click on an empty spot fills the screen too.
-  - Drag an edge or corner to make it bigger or smaller. Everything in it grows or shrinks along.
-    "Normal size" at the bottom brings it back.
   - The Transparency slider at the bottom lets you see the game through the window, up to 80%.
     With Stay on top it stays over the game, if the game runs in a window or borderless.
-  - The tool remembers size, place and transparency, for all maps.
 
 YOUR RESTART KEY
-  - If your game has a console: bind F5 fast_restart, then pick F5 in the tool. Some players
-    report that this bind does nothing for them in Black Ops 3. Then use the pause menu.
-  - Pause menu: count your presses after Esc until the restart is confirmed. If the second
-    click confirms it, pick "Menu: 2nd click after Esc". Enter and Space work the same way.
-    Restart the same way every time.
+  - If your game has a console: bind F5 fast_restart, then pick F5 in the tool.
   - The tool counted something that wasn't a restart? Press Not a restart.
 
 YOUR GAMES
@@ -192,7 +162,7 @@ EVERY GAME
   - The right side shows the weather of round 5: snow for sure, or left to chance because the sure
     snow is on round 4.
 
-MARKING KEYS
+MARKING KEYS (Origins Example)
 Four keys, F2 to F5 at first, stand for options 1 to 4 of whatever comes next. They work while
 the game is in front, and the next step moves up by itself:
                  key 1            key 2                  key 3                 key 4
@@ -211,26 +181,9 @@ the game is in front, and the next step moves up by itself:
   - A restart starts again at the first step. Anything you clicked already is passed over.
   - Change the keys at the bottom left. The game sees them too, so pick keys it doesn't use.
 
-RESTART TIMER
-  1. Press Restart timer, then What I want. Click the spots you'd like, more than one in a
-     row if you don't mind which.
-  2. Pick a moment from the list. It shows your real chance.
-  3. Restart on the long beep. In the pause menu, wait on the last confirm.
-  4. Mark what you find. The left column says keep it or restart.
-After 5 timed presses it makes up for you being early or late. Practice counts too, but your
-key still restarts the game.
-
-HOW OFTEN IT IS RIGHT (600 simulated restarts, give or take 12 ms, no games marked before)
-  Marked in the new game                parts, records, torches   snow 4 or 5
-  character and spawn                   66%                       75%
-  the same, plus first box              75%                       79%
-  the same, plus shield yes or no       83%                       86%
-  the same, plus ice record             94%                       97%
-
 IF SOMETHING IS OFF
   - "Something doesn't fit": check your marks. One wrong mark is enough.
   - Start over: press Forget all games twice, or delete origins_rng_games.txt
     (shadows_rng_games.txt for Shadows of Evil, zetsubou_rng_games.txt for Zetsubou No Shima,
     eisendrache_rng_games.txt for Der Eisendrache, gorod_rng_games.txt for Gorod Krovi,
     revelations_rng_games.txt for Revelations).
-  - The window doesn't fit: drag a corner to make it smaller.
