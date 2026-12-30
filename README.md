@@ -5,7 +5,7 @@ Windows tools that work out the random seed of a Call of Duty Zombies game from 
 | Folder | Tool |
 |---|---|
 | [BO3](BO3) | Black Ops 3: Origins, Shadows of Evil, Zetsubou No Shima, Der Eisendrache, Gorod Krovi, Revelations |
-| [BO2](BO2) | Black Ops 2: Buried, Die Rise, Origins, Mob of the Dead, TranZit |
+| [BO2](BO2) | Black Ops 2: Buried, Die Rise, Origins, Mob of the Dead, TranZit (Die Rise most complete, Buried also basic testing, others untested/unfinished)|
 
 Finished programs are under Releases. The folders hold only the source code.
 
