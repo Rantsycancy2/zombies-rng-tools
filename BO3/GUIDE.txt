@@ -11,18 +11,29 @@ Press Map at the top right to switch between Origins, Shadows of Evil, Zetsubou 
 Eisendrache, Gorod Krovi and Revelations. Each map keeps its own games, and the tool opens the map
 you used last. Shadows of Evil starts with your restart
 key and marking keys from Origins.
-  - Mark with the four keys, in this order: who you are, your spawn side, the
-    Waterfront perk, the Footlight perk, the first box, the power-up in spawn. Key 4 skips a step,
+  - Mark with the four keys, in this order: who you are, your spawn group, the
+    Waterfront perk, the Footlight perk, the Canals perk, the first box, where the tram starts.
+    Key 4 skips a step,
     except for the character, which has four choices. For the spawn, key 1 is left and key 2 is
-    right. For a perk, key 1 is
-    Juggernog, key 2 Speed Cola and key 3 Double Tap. The third place follows from the other two.
+    right, until you change the groups. For a perk, key 1 is
+    Juggernog, key 2 Speed Cola and key 3 Double Tap.
+  - Your keys only ask for two of the three perks, whichever two come first in your order. The
+    tool fills in the third, with a dashed frame. It changes along with the other two, and you can
+    still click it yourself.
   - The broken bottle at each district's entrance shows its perk machine: red is Juggernog,
     green Speed Cola, orange Double Tap.
-  - Spawn side: look at the buyable door to the Junction (750 points). Left is the side with the
-    wall that the beast can break.
-  - With the first four marks the tool has one single seed about 4 times in 10, with the box 7
-    times in 10, with all six 9 times in 10, and that seed is right about 99 times in 100 (simulated
-    restarts, if the scripts are read right). Otherwise a sign of the sword code settles it.
+  - Spawn: look at the buyable door to the Junction. There are two groups at first.
+    Left is front left and back left, on the side with the wall that the beast can break. Right is
+    front right and back right. Press Spawn groups to change that. Older games carry over.
+  - Tram start: the district where the tram stands when the game begins. Look before you open the
+    door to the Junction, because the tram leaves by itself when that door opens.
+    The seed decides it while the map loads. The tool's reading of it is right in 10 of 11 marked
+    games, but the scripts don't explain all of it. So the row is orange at first, and a mark on it
+    rules no seed out. After about 4 of your own games that agree, it turns green like the rest and
+    helps find the seed. If later games stop agreeing, it goes back to orange by itself.
+  - With the first five marks the tool has one single seed about 8 times in 10. Once the tram counts
+    too, it is about 9 times in 10, the same as with the power-up that was there before (simulated
+    restarts). Otherwise a sign of the sword code settles it.
   - The right side shows the odds for the first Parasite and Meatball rounds, and every sword code
     that is still possible with its odds.
   - If nothing fits your usual delay, the tool takes it as a longer one and looks further, 1 ms at
@@ -30,7 +41,7 @@ key and marking keys from Origins.
     every map.
   - Checked against real loads: the perk machines and the sword code (5 of 5) and the character
     (4 of 4 restarts), and in marked games the spawn side (8 of 8) and first box (5 of 5). Read from the
-    game's scripts, not checked yet: the spawn power-up and the rounds.
+    game's scripts, not checked yet: the rounds.
   - Solo restarts only.
 
 ZETSUBOU NO SHIMA
@@ -86,12 +97,12 @@ the Keeper flag and the shadow rune.
       the first box: key 1 Origins (the lower spot), key 2 inside Shangri-La,
       the dragon's jaw for the shield, on a wall outside the pyramid room: key 1 spawn 1 (nearest
       the VMP), key 2 spawn 2 (nearest the M1927), key 3 spawn 3 (nearest the Kuda),
-      the Keeper gem: key 1 Statues (the room with the Shangri-La box), key 2 MPD, key 3 Kino.
+      the Keeper gem: key 1 Statues (the room with the Shangri-La box), key 2 MPD, key 3 Kino,
+      the Keeper head: key 1 by Wunderfizz, key 2 by the trap, key 3 by Speed Cola.
     Key 4 skips a step from the box on. Hold it to go back.
   - The right side shows the odds for the Keeper flag, the shadow rune and the first chaos round (5
     or 6), and below that every combination that is still possible.
-  - The Keeper head is in the middle, below the gem. Click it if you find it. The other three runes
-    are at the bottom, under "More the seed decides".
+  - The other three runes are at the bottom, under "More the seed decides".
     A rune spot is where you bring the Gateworm.
     Shadow rune: Shangri-La is by Stamin-Up, DE Deep is the statue room with the Shangri-La box.
   - Checked: with one seed per game, everything on the page and both rounds fit 3 marked restarts,
@@ -106,7 +117,7 @@ The rest of this file is about Origins.
 
 WHAT IT DOESN'T DO
 It doesn't read or change the game, press keys for you, or use the internet. It only checks
-whether your restart key, your marking keys (and Esc, for the Menu choices) are down and reads the PC's uptime.
+whether your restart key, your marking keys (and Esc, for the pause menu choices) are down and reads the PC's uptime.
 It saves your games in small text files next to the tool, one for each map. Check the rules
 before you use it for a record run.
 
@@ -115,7 +126,7 @@ START IT
   2. Unzip it to a normal folder, such as Documents. Don't run it from inside the zip.
   3. Double-click "BO3 RNG Tool.exe". Windows 10 or 11, nothing to install. It isn't signed, so
      Windows may say "unknown publisher".
-  4. Pick your restart key at the top left.
+  4. Set your restart key: click the button at the top left, then press the key.
 If the tool doesn't notice your key and the game runs as administrator, run the game normally.
 
 THE WINDOW
@@ -123,7 +134,9 @@ THE WINDOW
     With Stay on top it stays over the game, if the game runs in a window or borderless.
 
 YOUR RESTART KEY
-  - If your game has a console: bind F5 fast_restart, then pick F5 in the tool.
+  - If your game has a console: bind F5 fast_restart, then click the button next to "Restart key"
+    and press F5.
+  - Restarting from the pause menu? Right-click that button and pick the press that restarts.
   - The tool counted something that wasn't a restart? Press Not a restart.
 
 YOUR GAMES
@@ -174,12 +187,43 @@ the game is in front, and the next step moves up by itself:
   at Generator 3 the wall gun
   Ice record     right of the     shelf nearest the      shelf nearest the     skip
   (Tank Station) box spot         GobbleGums             Wunderfizz
-  - Want another order? Press Order, or Change order on the other maps, next to "Marking keys".
-    Move the steps up or down. Each map keeps its own order, and "Normal order" brings the first
-    one back. The orders in this file are the normal ones.
+  - Want another order? Drag a row up or down by its title, such as "First box". Rows move within
+    their own part of the window, and the keys follow. To mix rows with the character and spawn
+    steps, press Order (Change order on the other maps). "Normal order" there brings the first
+    order back. Each map keeps its own order. The orders in this file are the normal ones.
   - Pressed the wrong one? Hold key 4 for half a second to go back one step.
   - A restart starts again at the first step. Anything you clicked already is passed over.
-  - Change the keys at the bottom left. The game sees them too, so pick keys it doesn't use.
+  - Change the keys at the bottom left: click a button, then press the key or mouse button you
+    want. Esc or a click elsewhere keeps the old one. Right-click a marking button to turn it off.
+    The game sees the keys too, so pick ones it doesn't use. Esc, Alt, the Windows key and the left
+    and right mouse buttons can't be set.
+  - One key does one thing. If you pick a key that is already in use, the new button gets it and
+    the old one is off until you set it again. That goes for the restart key too, and the tool says
+    which one it was. Each map
+    keeps its own keys.
+
+MARKING WITH THREE KEYS
+Press "Mark: 4 keys" at the bottom left to switch to three keys, and again to switch back.
+  - Next moves the orange frame to the next option of the step you are on.
+  - OK confirms the option in the frame and goes to the next step.
+  - Back moves the frame one option back. On the first option it goes back to the step before,
+    takes that mark away and puts the frame on what you had confirmed there.
+  - To skip a step, press Next past the last option. The title of the row turns blue. OK skips it,
+    and Next once more starts at the first option again.
+  - These are the first three of your four marking keys, so the two ways never clash.
+
+SPAWN GROUPS
+Press "Spawn groups" at the bottom to put spawn spots together, for when you can't tell two of them
+apart or don't need to. Spots with the same number are one group, and you can give each group a
+name. Marking a group means that you spawned on any of its spots, so it tells the tool a little
+less than the exact spot. "No groups" goes back to the four exact spots, "Default groups" to how
+the map starts. Only Shadows of Evil starts with groups. Each map keeps its own, and the games you
+marked before stay right.
+
+YOUR OWN NAMES
+Press "Rename places" at the bottom to give the spots names you like better. An empty box brings
+the original name back, and "Original names" does that for all. Names are kept per map. They
+change nothing else: predictions and saved games stay the same.
 
 IF SOMETHING IS OFF
   - "Something doesn't fit": check your marks. One wrong mark is enough.

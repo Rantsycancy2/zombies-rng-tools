@@ -99,7 +99,7 @@ public static class Core {
     }
     // does a seed agree with the character, spawn, Wunderfizz, parts and weather that were marked, at the rolls this seed picks them
     static bool LateFits(uint seed, Seen s) {
-        if (s.Has(0) && CharAt(seed, Spot[0]) != s.Char || s.Has(4) && CharAt(seed, Spot[4]) != s.Spawn) return false; if (!s.Has(1) && !s.Has(2) && !s.Has(3)) return true;
+        if (s.Has(0) && CharAt(seed, Spot[0]) != s.Char || s.Has(4) && (s.Spawn >> CharAt(seed, Spot[4]) & 1) == 0) return false; if (!s.Has(1) && !s.Has(2) && !s.Has(3)) return true;
         var at = Rolls(seed); if ((s.Open[Fizz] >> FizzAt(seed, at[1]) & 1) == 0) return false; for (int k = 0; k < 5; k++) if ((s.Open[Part + k] >> Pick(seed, at[2] + k, 3) & 1) == 0) return false; return !s.Has(3) || SkyFits(seed, at[2] + at[3], s.Sky);
     }
     static bool SkyFits(uint seed, int at, int[] sky) { int sure = Heads(seed, at) ? 0 : 1; if (sky[sure] >= 0 && sky[sure] != 2) return false; for (int r = 2; r < 7; r++) if (sky[r] >= 0 && sky[r] != (Heads(seed, at + r - 1) ? 0 : 1)) return false; return true; }
@@ -174,7 +174,7 @@ public static class Core {
         prior = Own(seed, prior);
         var o = new Later(); foreach (int g in new[] { 0, 1, 4 }) {
             var a = (double[])prior[g].Clone(); o.G[g] = a; if (!s.Has(g)) continue; double sum = 0;
-            for (int i = From[g]; i <= To[g]; i++) { bool ok = g == 0 ? CharAt(seed, i) == s.Char : g == 4 ? CharAt(seed, i) == s.Spawn : (s.Open[Fizz] >> FizzAt(seed, i) & 1) == 1; sum += a[i] *= ok ? 0.99 : 0.01; } for (int i = 0; i < a.Length; i++) a[i] /= sum; o.P *= sum;
+            for (int i = From[g]; i <= To[g]; i++) { bool ok = g == 0 ? CharAt(seed, i) == s.Char : g == 4 ? (s.Spawn >> CharAt(seed, i) & 1) == 1 : (s.Open[Fizz] >> FizzAt(seed, i) & 1) == 1; sum += a[i] *= ok ? 0.99 : 0.01; } for (int i = 0; i < a.Length; i++) a[i] /= sum; o.P *= sum;
         }
         var parts = (double[])prior[2].Clone(); o.G[2] = parts; o.G[3] = prior[3]; bool sky = s.Has(3); if (!s.Has(2) && !sky) return o;
         double[] wet = null, gap = null, joint = null; if (sky) { wet = new double[To[2] + To[3] + 1]; for (int i = From[2] + From[3]; i < wet.Length; i++) wet[i] = SkyChance(seed, i, s.Sky); gap = new double[To[3] + 1]; joint = new double[To[3] + 1]; }
@@ -196,7 +196,7 @@ public static class Core {
     // does a seed agree with every mark of the later groups, at a roll where the game is known to pick them
     static bool Agrees(uint seed, Seen s, double[][] prior) {
         prior = Own(seed, prior); const double real = 0.03; Func<int, Func<int, bool>, bool> any = (g, ok) => { if (!s.Has(g)) return true; for (int i = From[g]; i <= To[g]; i++) if (prior[g][i] >= real && ok(i)) return true; return false; };
-        if (!any(0, i => CharAt(seed, i) == s.Char) || !any(4, i => CharAt(seed, i) == s.Spawn) || !any(1, i => (s.Open[Fizz] >> FizzAt(seed, i) & 1) == 1)) return false; if (!s.Has(2) && !s.Has(3)) return true;
+        if (!any(0, i => CharAt(seed, i) == s.Char) || !any(4, i => (s.Spawn >> CharAt(seed, i) & 1) == 1) || !any(1, i => (s.Open[Fizz] >> FizzAt(seed, i) & 1) == 1)) return false; if (!s.Has(2) && !s.Has(3)) return true;
         for (int i = From[2]; i <= To[2]; i++) {
             if (prior[2][i] < real) continue; bool ok = true; for (int k = 0; k < 5; k++) if ((s.Open[Part + k] >> Pick(seed, i + k, 3) & 1) == 0) ok = false; if (!ok) continue; if (!s.Has(3)) return true;
             for (int j = From[3]; j <= To[3]; j++) { if (prior[3][j] < real) continue; if (SkyFits(seed, i + j, s.Sky)) return true; }
@@ -275,15 +275,15 @@ public static class Core {
 }
 // ---- one restart: when you pressed and what you marked ----
 public class Seen {
-    public uint Press; public int[] Open = Core.Items.Select(x => x.Full).ToArray(), Sky = { -1, -1, -1, -1, -1, -1, -1 }; public int Char = -1, Spawn = -1;   // Open: one bit for every spot it could still be. Sky: rounds 4 to 10
-    public bool Any { get { return Char >= 0 || Spawn >= 0 || Sky.Any(x => x >= 0) || Marked > 0; } } public int Marked { get { return Enumerable.Range(0, Open.Length).Count(i => Open[i] != Core.Items[i].Full); } }
-    public bool Has(int g) { return g == 0 ? Char >= 0 : g == 4 ? Spawn >= 0 : g == 1 ? Open[Core.Fizz] != 3 : g == 2 ? Open.Skip(Core.Part).Any(x => x != 7) : Sky.Any(x => x >= 0); }
+    public uint Press; public int[] Open = Core.Items.Select(x => x.Full).ToArray(), Sky = { -1, -1, -1, -1, -1, -1, -1 }; public int Char = -1, Spawn = 15;   // Spawn: one bit for every spawn spot it could be, 15 = not marked. Open: one bit for every spot it could still be. Sky: rounds 4 to 10
+    public bool Any { get { return Char >= 0 || Spawn != 15 || Sky.Any(x => x >= 0) || Marked > 0; } } public int Marked { get { return Enumerable.Range(0, Open.Length).Count(i => Open[i] != Core.Items[i].Full); } }
+    public bool Has(int g) { return g == 0 ? Char >= 0 : g == 4 ? Spawn != 15 : g == 1 ? Open[Core.Fizz] != 3 : g == 2 ? Open.Skip(Core.Part).Any(x => x != 7) : Sky.Any(x => x >= 0); }
     public Seen Copy() { return new Seen { Press = Press, Open = (int[])Open.Clone(), Sky = (int[])Sky.Clone(), Char = Char, Spawn = Spawn }; }
     static string Pack(int[] a) { return string.Concat(a.Select(x => x < 0 ? "-" : x.ToString()).ToArray()); }
     // one line in the settings file:  game <key press> <spots still open, one digit an item> <character> <rounds 4 to 10> <spawn>
-    public override string ToString() { return "game " + Press + " " + Pack(Open) + " " + (Char < 0 ? "-" : "" + Char) + " " + Pack(Sky) + " " + (Spawn < 0 ? "-" : "" + Spawn); }
+    public override string ToString() { return "game " + Press + " " + Pack(Open) + " " + (Char < 0 ? "-" : "" + Char) + " " + Pack(Sky) + " " + (Spawn == 15 ? "-" : Spawn == 1 ? "0" : Spawn == 2 ? "1" : Spawn == 4 ? "2" : Spawn == 8 ? "3" : "" + (char)('a' + Spawn)); }
     public static Seen Parse(string line) {
-        var q = line.Split(' '); var s = new Seen(); if (q.Length < 5 || q.Length > 6 || q[0] != "game" || !uint.TryParse(q[1], out s.Press) || !ReadOpen(q[2], s.Open) || q[3].Length != 1 || q[4].Length != 7) return null; s.Char = "0123".IndexOf(q[3][0]); if (q.Length > 5 && q[5].Length == 1) s.Spawn = "0123".IndexOf(q[5][0]);   // games from the first version have no spawn
+        var q = line.Split(' '); var s = new Seen(); if (q.Length < 5 || q.Length > 6 || q[0] != "game" || !uint.TryParse(q[1], out s.Press) || !ReadOpen(q[2], s.Open) || q[3].Length != 1 || q[4].Length != 7) return null; s.Char = "0123".IndexOf(q[3][0]); if (q.Length > 5 && q[5].Length == 1) { int k = "0123".IndexOf(q[5][0]), v = q[5][0] - 'a'; s.Spawn = k >= 0 ? 1 << k : v > 0 && v < 15 ? v : 15; }   // games from the first version have no spawn
        
         for (int i = 0; i < 7; i++) { s.Sky[i] = "012".IndexOf(q[4][i]); if (i > 1 && s.Sky[i] > 1) return null; } return s;
     }
@@ -291,16 +291,18 @@ public class Seen {
 }
 public class Pal { public static Color Bg = Color.FromArgb(24, 26, 31), Card = Color.FromArgb(34, 37, 44), Line = Color.FromArgb(62, 67, 78), Tx = Color.FromArgb(232, 234, 238), Dim = Color.FromArgb(158, 165, 178), On = Color.FromArgb(64, 120, 210), Good = Color.FromArgb(38, 128, 84), Guess = Color.FromArgb(94, 200, 196), Bad = Color.FromArgb(156, 62, 58), Warn = Color.FromArgb(150, 112, 34), Btn = Color.FromArgb(48, 52, 62); }
 public class Tog : Button {
-    public bool Sel; public Tog(string t, int x, int y, int w, int h) { Text = t; SetBounds(x, y, w, h); FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; Font = new Font("Segoe UI", 9f); ForeColor = Pal.Tx; TabStop = false; Set(false); }
+    public bool Sel; public Tog(string t, int x, int y, int w, int h) { Text = t; SetBounds(x, y, w, h); UseMnemonic = false; FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; Font = new Font("Segoe UI", 9f); ForeColor = Pal.Tx; TabStop = false; Set(false); }
+    bool here; public void Point(bool on) { if (on == here) return; here = on; Invalidate(); }   // the three keys are on it
     public void Set(bool on) { Sel = on; BackColor = on ? Pal.On : Pal.Btn; }
     // assumed, not entered: only a frame
     public void Frame(bool on) { FlatAppearance.BorderSize = !on ? 0 : Height < 22 ? 1 : 2; if (on) FlatAppearance.BorderColor = Pal.Guess; ForeColor = on ? Pal.Guess : Pal.Tx; }
     // Windows draws the words of a disabled button in black, unreadable here
     bool over; protected override void OnMouseEnter(EventArgs e) { over = true; base.OnMouseEnter(e); } protected override void OnMouseLeave(EventArgs e) { over = false; base.OnMouseLeave(e); }
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void OnPaint(PaintEventArgs e) { Body(e); if (here) using (var p = new Pen(Color.FromArgb(240, 160, 70), 3 * Look.K)) e.Graphics.DrawRectangle(p, 1, 1, Width - 3, Height - 3); }
+    void Body(PaintEventArgs e) {
         var none = Color.FromArgb(120, 127, 140); if (Look.K != 1 && FindForm() is ToolForm) {   // the usual button leaves words out if it is small
             var g = e.Graphics; g.Clear(over && Enabled ? ControlPaint.Light(BackColor, 0.2f) : BackColor); int b = FlatAppearance.BorderSize, w = Math.Max(1, Width - 4); if (b > 0) using (var p = new Pen(FlatAppearance.BorderColor, b)) g.DrawRectangle(p, b / 2, b / 2, Width - b, Height - b);
-            var f = TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding; int h = TextRenderer.MeasureText(g, Text, Font, new Size(w, 1000), f).Height; TextRenderer.DrawText(g, Text, Font, new Rectangle(2, Math.Max(0, (Height - h) / 2), w, Height), Enabled ? ForeColor : none, f); return;
+            var f = TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix; int h = TextRenderer.MeasureText(g, Text, Font, new Size(w, 1000), f).Height; TextRenderer.DrawText(g, Text, Font, new Rectangle(2, Math.Max(0, (Height - h) / 2), w, Height), Enabled ? ForeColor : none, f); return;
         }
         base.OnPaint(e); if (Enabled) return; e.Graphics.Clear(BackColor); TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, none, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
@@ -363,14 +365,14 @@ public class ClockPanel : Panel, IDrawn { new int Width { get { return (int)Math
 }
 // the window where you put the marking steps in your own order. Every change counts right away
 public class OrderBox : Form {
-    public static int[] Read(string line, int[] normal) { try { var l = line.Substring(6).Split(',').Select(int.Parse).ToArray(); return l.OrderBy(x => x).SequenceEqual(normal.OrderBy(x => x)) ? l : null; } catch { return null; } }   // null: not an order of these steps
+    public static int[] Read(string line, int[] normal, int gone = -1, int instead = 0) { try { var l = line.Substring(6).Split(',').Select(int.Parse).ToArray(); if (gone >= 0 && l.Contains(gone)) l = l.Where(x => x != gone).Concat(new[] { instead }).ToArray(); if (l.Distinct().Count() == l.Length && l.All(x => normal.Contains(x))) l = l.Concat(normal.Where(x => !l.Contains(x))).ToArray(); return l.OrderBy(x => x).SequenceEqual(normal.OrderBy(x => x)) ? l : null; } catch { return null; } }   // null: not an order of these steps
     public static string Write(int[] steps) { return "order " + string.Join(",", steps.Select(x => "" + x).ToArray()); }
-    public OrderBox(string map, int[] normal, int[] steps, Func<int, string> name, Action<int[]> changed) {
+    public OrderBox(string map, int[] normal, int[] steps, Func<int, string> name, Action<int[]> changed, Action reset) {
         var now = (int[])steps.Clone(); int n = now.Length; BackColor = Pal.Card; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent; Text = "Marking order - " + map; ClientSize = new Size(430, 98 + 36 * n);
-        Controls.Add(new Label { Text = "Your four keys go through these from top to bottom.", ForeColor = Pal.Dim, Bounds = new Rectangle(14, 12, 400, 18) }); var row = new Label[n]; Action show = () => { for (int i = 0; i < n; i++) { string t = name(now[i]); row[i].Text = (i + 1) + ".  " + char.ToUpper(t[0]) + t.Substring(1); } };
+        Controls.Add(new Label { Text = "Your keys go through these from top to bottom. You can drag a row by its title too.", ForeColor = Pal.Dim, Bounds = new Rectangle(14, 12, 412, 18) }); var row = new Label[n]; Action show = () => { for (int i = 0; i < n; i++) { string t = name(now[i]); row[i].Text = (i + 1) + ".  " + char.ToUpper(t[0]) + t.Substring(1); } };
         Action<int, int> swap = (i, k) => { if (k < 0 || k >= n) return; int t = now[i]; now[i] = now[k]; now[k] = t; show(); changed((int[])now.Clone()); };
         for (int i = 0; i < n; i++) { int q = i, y = 40 + 36 * i; row[i] = new Label { BackColor = Pal.Btn, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0), UseMnemonic = false, Bounds = new Rectangle(14, y, 280, 32) }; Controls.Add(row[i]); var up = new Tog("Up", 298, y, 56, 32); up.Click += delegate { swap(q, q - 1); }; up.Enabled = i > 0; Controls.Add(up); var down = new Tog("Down", 358, y, 58, 32); down.Click += delegate { swap(q, q + 1); }; down.Enabled = i < n - 1; Controls.Add(down); }
-        var back = new Tog("Normal order", 14, 52 + 36 * n, 130, 30); back.Click += delegate { now = (int[])normal.Clone(); show(); changed((int[])now.Clone()); }; Controls.Add(back); var done = new Tog("Done", 298, 52 + 36 * n, 118, 30); done.Click += delegate { Close(); }; Controls.Add(done); show(); Shown += delegate { ActiveControl = null; };
+        var back = new Tog("Normal order", 14, 52 + 36 * n, 130, 30); back.Click += delegate { now = (int[])normal.Clone(); show(); reset(); changed((int[])now.Clone()); }; Controls.Add(back); var done = new Tog("Done", 298, 52 + 36 * n, 118, 30); done.Click += delegate { Close(); }; Controls.Add(done); show(); Shown += delegate { ActiveControl = null; };
     }
 }
 // ==== the window: any size, and see-through if you like ====
@@ -381,10 +383,11 @@ public static class Look {
     public static float K = 1; static readonly Dictionary<string, Font> fonts = new Dictionary<string, Font>();
     public static Font Big(Font f) { return K == 1 ? f : Get(f.Size, f.Style); }
     public static Font Get(float size, FontStyle style) { string key = K + "|" + size + "|" + style; Font f; if (!fonts.TryGetValue(key, out f)) fonts[key] = f = new Font("Segoe UI", size * K, style); return f; }
+    static readonly Dictionary<float, Font> plain = new Dictionary<float, Font>(); public static Font Plain(float size) { Font f; if (!plain.TryGetValue(size, out f)) plain[size] = f = new Font("Segoe UI", size); return f; }
     public static int Up(float x) { return (int)Math.Round(x * K); }
     public static Rectangle Up(Rectangle r) { int x = Up(r.X), y = Up(r.Y); return new Rectangle(x, y, Up(r.Right) - x, Up(r.Bottom) - y); }
-    public static void DrawText(Graphics g, string t, Font f, Rectangle r, Color c, TextFormatFlags flags) { var s = g.Save(); g.ResetTransform(); TextRenderer.DrawText(g, t, Big(f), Up(r), c, flags); g.Restore(s); }   // the words are placed in real pixels
-    public static void DrawText(Graphics g, string t, Font f, Point p, Color c, TextFormatFlags flags) { var s = g.Save(); g.ResetTransform(); TextRenderer.DrawText(g, t, Big(f), new Point(Up(p.X), Up(p.Y)), c, flags); g.Restore(s); }
+    public static void DrawText(Graphics g, string t, Font f, Rectangle r, Color c, TextFormatFlags flags) { var s = g.Save(); g.ResetTransform(); TextRenderer.DrawText(g, t, Big(f), Up(r), c, flags | TextFormatFlags.NoPrefix); g.Restore(s); }   // the words are placed in real pixels
+    public static void DrawText(Graphics g, string t, Font f, Point p, Color c, TextFormatFlags flags) { var s = g.Save(); g.ResetTransform(); TextRenderer.DrawText(g, t, Big(f), new Point(Up(p.X), Up(p.Y)), c, flags | TextFormatFlags.NoPrefix); g.Restore(s); }
     public static Size MeasureText(Graphics g, string t, Font f, Size s, TextFormatFlags flags) { if (K == 1) return TextRenderer.MeasureText(g, t, f, s, flags); var w = g.Save(); g.ResetTransform(); var z = TextRenderer.MeasureText(g, t, Big(f), s.IsEmpty ? s : new Size(Up(s.Width), Up(s.Height)), flags); g.Restore(w); return new Size((int)Math.Ceiling(z.Width / K), (int)Math.Ceiling(z.Height / K)); }
 }
 public class Slider : Control, IDrawn {
@@ -396,20 +399,21 @@ public class Slider : Control, IDrawn {
         using (var a = new Pen(Pal.Line, 4 * k)) g.DrawLine(a, 8 * k, y, Width - 8 * k, y); using (var a = new Pen(Pal.On, 4 * k)) if (Value > 0) g.DrawLine(a, 8 * k, y, x, y); using (var b = new SolidBrush(Pal.Tx)) g.FillEllipse(b, x - 7 * k, y - 7 * k, 14 * k, 14 * k);
     }
 }
-public class ToolForm : Form {
+public abstract partial class ToolForm : Form {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l); public struct Edges { public int Left, Top, Right, Bottom; }
+    public Func<int, bool> Mute; protected override bool ProcessCmdKey(ref Message m, Keys k) { return Mute != null && Mute((int)(k & Keys.KeyCode)) || base.ProcessCmdKey(ref m, k); }   // keys the tool listens to don't press its buttons too
     class Part { public Control C; public Rectangle R; public float Size; public FontStyle Style; public int Drop; }
     const int W = 1296, H = 746, Bar = 18; const float Least = 0.6f; List<Part> parts; string lookFile; Slider clear; Label lClear; bool dragging; int applied; static Point? last; int grab; bool full; Point from; Rectangle start, normal;   // grab: 9 = moving, 1 to 8 = an edge or corner. normal: where it was before it filled the screen
     // call it when everything is on the window
     protected void Finish(string data) {
         lookFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(data)), "rng_tool_window.txt"); FormBorderStyle = FormBorderStyle.None; ResizeRedraw = true; Look.K = 1; foreach (Control c in Controls) c.Top += Bar;
         Word(Text, 26, 400).Top = 7; Button("\u2013", 1184, delegate { WindowState = FormWindowState.Minimized; }); Button("\u25A1", 1218, delegate { Fill(!full); }); Button("\u00D7", 1252, Close);
-        Word("Transparency", 26, 86); clear = new Slider(80) { BackColor = Pal.Bg }; clear.SetBounds(112, 697 + Bar, 200, 22); Controls.Add(clear); lClear = Word("0%", 318, 40); clear.Moved += See; var t = new Tog("Normal size", 366, 696 + Bar, 100, 24); t.Click += delegate { full = false; ClientSize = Fits(1); }; Controls.Add(t);
+        Word("Transparency", 26, 86); clear = new Slider(80) { BackColor = Pal.Bg }; clear.SetBounds(112, 697 + Bar, 200, 22); Controls.Add(clear); lClear = Word("0%", 318, 40); clear.Moved += See; var t = new Tog("Normal size", 366, 696 + Bar, 100, 24); t.Click += delegate { full = false; ClientSize = Fits(1); }; Controls.Add(t); var q0 = new Tog("Rename places", 474, 696 + Bar, 112, 24); q0.Click += delegate { Rename(); }; Controls.Add(q0); var q1 = new Tog("Spawn groups", 594, 696 + Bar, 104, 24); q1.Click += delegate { Regroup(); }; Controls.Add(q1);
         parts = new List<Part>(); Note(this); float zoom = 1; int v; float z; bool max = false;
         try { if (File.Exists(lookFile)) foreach (var l in File.ReadAllLines(lookFile)) { if (l.StartsWith("zoom ") && float.TryParse(l.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= Least && z < 10) zoom = z; else if (l.StartsWith("transparency ") && int.TryParse(l.Substring(13), out v)) clear.Value = Math.Max(0, Math.Min(clear.Max, v)); else if (l == "maximized") max = true; else if (l.StartsWith("place ") && last == null) { var q = l.Substring(6).Split(' '); last = new Point(int.Parse(q[0]), int.Parse(q[1])); } } } catch { }
         ClientSize = Fits(zoom); See(); Apply(); StartPosition = FormStartPosition.CenterScreen;
         if (last != null && Screen.AllScreens.Any(s => s.WorkingArea.Contains(new Point(last.Value.X + 60, last.Value.Y + 10)))) { StartPosition = FormStartPosition.Manual; Location = last.Value; }   // another map opens where this one was
-        if (max) Shown += delegate { Fill(true); }; Hold(this); foreach (var p in parts) if (p.C is Label || p.C is Panel) Hold(p.C);
+        if (max) Shown += delegate { Fill(true); }; Hold(this); foreach (var p in parts) if (p.C is Label && !IsTitle(p.C) || p.C is Panel) Hold(p.C); Handles();
         FormClosing += delegate { var b = full ? normal : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; last = b.Location; try { File.WriteAllLines(lookFile, new[] { "zoom " + Math.Max(Least, b.Width / (float)W).ToString("0.0000", CultureInfo.InvariantCulture), "transparency " + clear.Value, "place " + b.X + " " + b.Y }.Concat(full ? new[] { "maximized" } : new string[0]).ToArray()); } catch { } };
     }
     void Button(string t, int x, Action a) { var b = new Tog(t, x, 5, 32, 20); b.BackColor = Pal.Bg; b.Click += delegate { a(); }; Controls.Add(b); }
@@ -452,17 +456,183 @@ public class ToolForm : Form {
         int h = (int)Math.Round((r.Right - r.Left) * (double)H / W); if (side == 4 || side == 5) r.Top = r.Bottom - h; else r.Bottom = r.Top + h; return r;
     }
 }
+// ==== the keys: click a button, then press the key you want ====
+public class KeyPick { public string Name, Label; public int Vk, After; public string Shown { get { return Label ?? Name; } } }   // Name: how it is saved. After: 0 = the key restarts right away, otherwise which press of it after Esc confirms the restart in the pause menu
+public static class KeyNames {
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint how);
+    static KeyPick Kp(string n, int vk, int after) { return new KeyPick { Name = n, Vk = vk, After = after }; }
+    public static readonly KeyPick None = Kp("Pick one", 0, 0), Off = Kp("Off", 0, 0);
+    public static readonly KeyPick[] Menus = new[] { Kp("click", 1, 0), Kp("Enter", 13, 0), Kp("Space", 32, 0) }.SelectMany(k => new[] { "1st", "2nd", "3rd" }.Select((n, i) => Kp("Menu: " + n + " " + k.Name + " after Esc", k.Vk, i + 1))).ToArray();
+    static readonly List<KeyPick> all = Enumerable.Range(1, 24).Select(i => Kp("F" + i, 0x6F + i, 0)).Concat(new[] { Kp("Insert", 0x2D, 0), Kp("Home", 0x24, 0), Kp("End", 0x23, 0), Kp("Page Up", 0x21, 0), Kp("Page Down", 0x22, 0), Kp("Delete", 0x2E, 0), Kp("Mouse 3", 4, 0), Kp("Mouse 4", 5, 0), Kp("Mouse 5", 6, 0),
+        Kp("Backspace", 8, 0), Kp("Tab", 9, 0), Kp("Enter", 13, 0), Kp("Pause", 0x13, 0), Kp("Caps Lock", 0x14, 0), Kp("Space", 0x20, 0), Kp("Left", 0x25, 0), Kp("Up", 0x26, 0), Kp("Right", 0x27, 0), Kp("Down", 0x28, 0), Kp("Print Screen", 0x2C, 0), Kp("Num Lock", 0x90, 0), Kp("Scroll Lock", 0x91, 0), Kp("Left Shift", 0xA0, 0), Kp("Right Shift", 0xA1, 0), Kp("Left Ctrl", 0xA2, 0), Kp("Right Ctrl", 0xA3, 0),
+        Kp("Numpad *", 0x6A, 0), Kp("Numpad +", 0x6B, 0), Kp("Numpad -", 0x6D, 0), Kp("Numpad .", 0x6E, 0), Kp("Numpad /", 0x6F, 0) }).Concat(Enumerable.Range(0, 10).Select(i => Kp("Numpad " + i, 0x60 + i, 0))).Concat(Enumerable.Range(0, 10).Select(i => Kp("" + i, 0x30 + i, 0))).Concat(Enumerable.Range(0, 26).Select(i => Kp("" + (char)(65 + i), 0x41 + i, 0))).ToList();
+    // not the left and right mouse button, Esc, Alt or the Windows key. The game or Windows needs those
+    public static bool Fits(int vk) { return vk >= 4 && vk <= 6 || vk >= 8 && vk < 0xE5 && !(vk >= 0x10 && vk <= 0x12 || vk >= 0x15 && vk <= 0x1F && vk != 0x1B || vk == 27 || vk == 0x5B || vk == 0x5C || vk == 0xA4 || vk == 0xA5); }
+    // any other key is saved by its number and shown as the sign it has on your keyboard
+    public static KeyPick Of(int vk) {
+        if (!Fits(vk)) return null; var k = all.Find(x => x.Vk == vk); if (k != null) return k; k = Kp("Key " + vk, vk, 0); try { char c = (char)(MapVirtualKey((uint)vk, 2) & 0x7FFF); if (c > 32) k.Label = "" + char.ToUpper(c); } catch { } all.Add(k); return k;
+    }
+    public static KeyPick Read(string name) { int vk; return name == Off.Name ? Off : name == None.Name ? None : Menus.FirstOrDefault(k => k.Name == name) ?? all.Find(k => k.Name == name) ?? (name.StartsWith("Key ") && int.TryParse(name.Substring(4), out vk) ? Of(vk) : null); }
+    public static string Short(KeyPick k) { return k.Shown.Replace("Numpad ", "Num ").Replace("Page Up", "PgUp").Replace("Page Down", "PgDn").Replace("Insert", "Ins").Replace("Delete", "Del").Replace("Backspace", "Bksp").Replace("Print Screen", "PrtSc").Replace("Scroll Lock", "ScrLk").Replace("Left ", "L ").Replace("Right ", "R ").Replace(" Lock", "Lk"); }
+    public static string Hint(KeyPick k) { return k.Vk == 0 ? "" : Short(k).Replace("Num ", "N").Replace("Mouse ", "M") + ": "; }
+}
+// the restart key and the four marking keys, with their buttons
+public class KeySet {
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); public static bool Down(int vk) { return vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; }
+    public volatile KeyPick Restart = KeyNames.None; public readonly KeyPick[] Mark = new[] { "F2", "F3", "F4", "F5" }.Select(KeyNames.Read).ToArray();
+    public bool Three; public volatile bool Hush; Tog way; readonly ToolForm form; readonly Tog[] box = new Tog[5]; readonly Action save, show; readonly bool[] was = new bool[256]; volatile int on = -1; volatile bool fresh; int ended = Environment.TickCount - 1000; string note = ""; readonly System.Windows.Forms.Timer quiet = new System.Windows.Forms.Timer { Interval = 6000 };   // on: the button that waits for a key, 0 = restart, 1 to 4 = marking keys, -1 = none
+    public KeySet(ToolForm f, Control p, Action save, Action show) {
+        form = f; this.save = save; this.show = show; for (int i = 0; i < 5; i++) { int q = i; var b = box[i] = i == 0 ? new Tog("", 92, 42, 160, 26) : new Tog("", 14 + 60 * (i - 1), 604, 58, 24); b.Font = new Font("Segoe UI", 8.25f); b.Click += delegate { if (on == q) End(); else Begin(q); }; b.MouseUp += (o, e) => { if (q > 0 && e.Button == MouseButtons.Right) { on = -1; Set(q, KeyNames.Off); } }; p.Controls.Add(b); }
+        var menu = new ContextMenuStrip(); menu.Items.Add(new ToolStripMenuItem("Which press after Esc confirms the restart?") { Enabled = false }); foreach (var k in KeyNames.Menus) { var x = k; menu.Items.Add(k.Name.Substring(6), null, delegate { Set(0, x); }); } box[0].MouseUp += (o, e) => { if (e.Button != MouseButtons.Right) return; End(); menu.Show(box[0], new Point(0, box[0].Height)); };
+        way = new Tog("", 14, 580, 92, 21) { Font = new Font("Segoe UI", 8.25f) }; way.Click += delegate { End(); Three = !Three; note = ""; Lay(); this.save(); this.show(); }; p.Controls.Add(way);
+        quiet.Tick += delegate { quiet.Stop(); note = ""; this.show(); }; f.Deactivate += delegate { End(); }; f.FormClosing += delegate { on = -1; quiet.Stop(); }; f.Mute = vk => on >= 0 || unchecked(Environment.TickCount - ended) < 400 || Restart.Vk == vk || Mark.Any(k => k.Vk == vk);
+    }
+    // four keys pick an option each. Three keys: next, confirm, back. They are the first three of the same four, so the two ways can't clash
+    void Lay() { for (int i = 1; i < 5; i++) form.Place(box[i], Three ? new Rectangle(14 + 80 * Math.Min(2, i - 1), 604, 78, 24) : new Rectangle(14 + 60 * (i - 1), 604, 58, 24)); box[4].Visible = !Three; }
+    public bool Ready { get { return Three ? Mark[1].Vk != 0 : Mark.Any(x => x.Vk != 0); } }
+    string Job(int j) { return !Three ? "marking key " + (j + 1) : j == 0 ? "the next key" : j == 1 ? "the confirm key" : j == 2 ? "the back key" : "the fourth of the 4 keys"; }
+    void Begin(int i) { quiet.Stop(); note = ""; form.ActiveControl = null; fresh = true; on = i; show(); }
+    void End() { if (on < 0) return; on = -1; ended = Environment.TickCount; show(); }
+    // a click anywhere but on the waiting button calls it off. A click on that button does so by itself
+    void Away() { if (on >= 0 && !box[on].RectangleToScreen(box[on].ClientRectangle).Contains(Cursor.Position)) End(); }
+    void Tell(string t) { note = t; quiet.Stop(); quiet.Start(); }
+    // one key can only do one thing: the last choice gets it, and what had it before is off
+    void Set(int i, KeyPick k) {
+        ended = Environment.TickCount; if (k == null) { show(); return; } note = ""; if (i == 0) { Restart = k; Clash(); }
+        else {
+            if (k.Vk != 0 && k.Vk == Restart.Vk) { Restart = KeyNames.None; Tell(k.Shown + " was your restart key. The restart key is not set now. Click its button to set another."); }
+            int j = k.Vk == 0 ? -1 : Array.FindIndex(Mark, x => x.Vk == k.Vk); if (j >= 0 && j != i - 1) { Mark[j] = KeyNames.Off; Tell(k.Shown + " was " + Job(j) + ". That one is off now. Click its button to set another."); } Mark[i - 1] = k;
+        }
+        save(); show();
+    }
+    void Clash() { for (int j = 0; j < 4; j++) if (Restart.Vk != 0 && Mark[j].Vk == Restart.Vk) { Tell(Restart.Shown.Replace("Menu: ", "") + " restarts the game now, so " + Job(j) + " is off. Click its button to set another."); Mark[j] = KeyNames.Off; } }
+    // for the hint at the top left: what the waiting button wants, or what just happened. Empty most of the time
+    public string Say { get { return on == 0 ? "Press your restart key now, the one you bound to fast_restart. Esc keeps it as it was. Pause menu instead? Right-click the button." : on > 0 ? "Press the key or mouse button for " + Job(on - 1) + ". Esc keeps it as it was. Right-click the button to turn it off." : note; } }
+    public void Show() { way.Text = Three ? "Mark: 3 keys" : "Mark: 4 keys"; for (int i = 0; i < 5; i++) { var k = i == 0 ? Restart : Mark[i - 1]; string t = on == i ? i == 0 ? "Press a key" : "Press..." : k == KeyNames.None ? "Click to set" : k.After > 0 ? k.Name.Substring(6)   : (!Three || i == 0 ? "" : i == 1 ? "Next: " : i == 2 ? "OK: " : "Back: ") + KeyNames.Short(k); if (box[i].Text != t) box[i].Text = t; if (box[i].Sel != (on == i)) box[i].Set(on == i); } }
+    // the saved lines. False: it is another kind of line
+    public bool Read(string l) {
+        if (l.StartsWith("key ")) { var k = KeyNames.Read(l.Substring(4)); if (k != null && k != KeyNames.Off) Restart = k; } else if (l.StartsWith("marks ")) { var n = l.Substring(6).Split(','); for (int i = 0; i < 4 && i < n.Length; i++) { var k = KeyNames.Read(n[i]); if (k != null && k.After == 0 && k != KeyNames.None) Mark[i] = k; } } else if (l.StartsWith("mode ")) Three = l == "mode 3"; else return false;
+        return true;
+    }
+    public void Settle() { Clash(); note = ""; quiet.Stop(); for (int i = 1; i < 4; i++) if (Mark[i].Vk != 0 && Mark.Take(i).Any(k => k.Vk == Mark[i].Vk)) Mark[i] = KeyNames.Off; Lay(); }
+    public string[] Lines { get { return new[] { "key " + Restart.Name, "marks " + string.Join(",", Mark.Select(k => k.Name).ToArray()), Three ? "mode 3" : "mode 4" }; } }
+    // called all the time by the thread that watches the keys. True: a button waits for a key, so nothing else may listen
+    public bool Poll(Action<Action> send) {
+        int i = on; if (i < 0) return Hush; bool start = fresh, alt = Down(0x12); fresh = false; int got = 0;
+        for (int vk = 1; vk < 0xE5; vk++) { if (vk != 1 && vk != 27 && !KeyNames.Fits(vk)) continue; bool d = Down(vk); if (d && !was[vk] && !start && got == 0) got = vk; was[vk] = d; }
+        if (got == 0 || alt && got > 6) return true; if (got == 1) { send(Away); return true; } if (on != i) return true; if (got == 27) { send(End); return true; } on = -1; send(() => Set(i, KeyNames.Of(got))); return true;
+    }
+}
+// ==== your own order, your own names, and marking with three keys ====
+public class NameSet { public int Id; public string Title; public string[] Now, First; static readonly Dictionary<string[], string[]> firsts = new Dictionary<string[], string[]>();
+    public NameSet(int id, string title, string[] now) { Id = id; Title = title; Now = now; if (!firsts.TryGetValue(now, out First)) firsts[now] = First = (string[])now.Clone(); First.CopyTo(Now, 0); } }   // First: the names the tool came with
+public abstract partial class ToolForm {
+    // ---- rows you can drag by their title, up and down within their own part of the window
+    class Block { public int Id, Group, Y, H; public Control P; public Label Title; public Control[] C; }
+    readonly List<Block> blocks = new List<Block>(); int[][] firstRows; Block held; bool shifted; ToolTip tip; protected KeySet keys; protected int[] steps;   // steps: the order you mark in
+    protected static Control[] Since(Control p, int n) { return p.Controls.Cast<Control>().Skip(n).ToArray(); }
+    protected void Take(int group, int id, int y, int h, params Control[] c) { blocks.Add(new Block { Id = id, Group = group, Y = y, H = h, P = c[0].Parent, Title = c.OfType<Label>().First(), C = c }); }
+    int Groups { get { return blocks.Max(b => b.Group) + 1; } } Block[] Rows(int group) { return blocks.Where(b => b.Group == group).OrderBy(b => b.Y).ToArray(); } protected int[] OrderOf(int group) { return Rows(group).Select(b => b.Id).ToArray(); }
+    bool IsTitle(Control c) { return blocks.Any(b => b.Title == c); } protected Label TitleOf(int id) { var b = blocks.Find(x => x.Id == id); return b == null ? null : b.Title; }
+    public void Place(Control c, Rectangle r) { var p = parts.Find(x => x.C == c); p.R = r; c.Bounds = Look.Up(r); }
+    void Arrange(int group, int[] ids) { var l = Rows(group); if (l.Length == 0) return; int y = l[0].Y; foreach (int id in ids) { var b = l.First(x => x.Id == id); int by = y - b.Y; if (by != 0) foreach (var c in b.C) { var r = parts.Find(x => x.C == c).R; r.Offset(0, by); Place(c, r); } b.Y = y; y += b.H; } }
+    void Handles() {
+        firstRows = Enumerable.Range(0, Groups).Select(OrderOf).ToArray(); tip = new ToolTip(); foreach (var x in blocks) {
+            var b = x; if (Rows(b.Group).Length < 2) continue; b.Title.Cursor = Cursors.SizeNS; tip.SetToolTip(b.Title, "Drag to change the order"); b.Title.MouseDown += (o, e) => { if (e.Button != MouseButtons.Left) return; held = b; shifted = false; b.Title.ForeColor = Pal.Guess; };
+            var ink = b.Title.ForeColor; Action drop = () => { if (held == null) return; held = null; b.Title.ForeColor = ink; if (shifted) { for (int g = 0; g < Groups; g++) steps = Refit(steps, OrderOf(g)); Reordered(); } }; b.Title.MouseUp += delegate { drop(); };
+            b.Title.MouseMove += (o, e) => { if (held != b) return; if (e.Button != MouseButtons.Left) { drop(); return; } int y = (int)(b.P.PointToClient(Cursor.Position).Y / Look.K); while (true) {
+                var l = Rows(b.Group); int i = Array.IndexOf(l, b); if (i + 1 < l.Length && y > b.Y + Math.Max(b.H, l[i + 1].H)) { l[i] = l[i + 1]; l[i + 1] = b; } else if (i > 0 && y < b.Y && y < l[i - 1].Y + b.H) { l[i] = l[i - 1]; l[i - 1] = b; } else break; shifted = true; Arrange(b.Group, l.Select(q => q.Id).ToArray()); } };
+        }
+    }
+    // the things that are in both lists, put in the order of the second one. The rest stays where it is
+    static int[] Refit(int[] list, int[] order) { var q = new Queue<int>(order.Where(x => list.Contains(x))); return list.Select(x => order.Contains(x) ? q.Dequeue() : x).ToArray(); }
+    protected void Follow() { for (int g = 0; g < Groups; g++) Arrange(g, Refit(OrderOf(g), steps)); }
+    protected void FirstRows() { for (int g = 0; g < Groups; g++) Arrange(g, firstRows[g]); }
+    protected abstract void Reordered();
+
+    // ---- names. The tool only counts spots by number, so a new name changes nothing else
+    protected readonly List<NameSet> named = new List<NameSet>();
+    protected string[] OwnLines { get { return new[] { "rows " + string.Join(";", Enumerable.Range(0, Groups).Select(g => string.Join(",", OrderOf(g).Select(x => "" + x).ToArray())).ToArray()) }.Concat(named.SelectMany(n => Enumerable.Range(0, n.Now.Length).Where(i => n.Now[i] != n.First[i]).Select(i => "name " + n.Id + " " + i + " " + n.Now[i]))).Concat(groups.Select(g => "group " + g.Set + " " + g.Name)).ToArray(); } }
+    protected int gone = -1, instead;   // a row from an earlier version, and the one that took its place
+    protected bool OwnLine(string l) {
+        if (l.StartsWith("rows ")) { var g = l.Substring(5).Split(';'); for (int i = 0; i < g.Length && i < Groups; i++) { var o = g[i] == "" ? null : OrderBox.Read("order " + g[i], firstRows[i], gone, instead); if (o != null) Arrange(i, o); } return true; } if (l.StartsWith("group ")) { var a = l.Split(new[] { ' ' }, 3); int set; if (a.Length == 3 && int.TryParse(a[1], out set) && set > 0 && set <= AllSpots) read.Add(new SpawnGroup { Set = set, Name = a[2].Trim() }); return true; } if (!l.StartsWith("name ")) return false;
+        var p = l.Split(new[] { ' ' }, 4); int id, v; if (p.Length == 4 && int.TryParse(p[1], out id) && int.TryParse(p[2], out v) && p[3].Trim() != "") { var n = named.Find(x => x.Id == id); if (n != null && v >= 0 && v < n.Now.Length) n.Now[v] = p[3].Trim(); else if (n == null && id == SpawnId && v >= 0 && v < firstGroups.Count) sides[v] = p[3].Trim(); } return true;
+    }
+    void Rename() { keys.Hush = true; try { using (var f = new NameBox(named)) { f.TopMost = TopMost; f.ShowDialog(this); } } finally { keys.Hush = false; } Reordered(); }
+
+    // ---- spawn groups. Every spawn spot is in one group, and you mark the group: any of its spots. A mark is saved as spots, so it stays right when the groups change
+    protected List<SpawnGroup> groups = new List<SpawnGroup>(), firstGroups; readonly string[] sides = new string[4]; readonly List<SpawnGroup> read = new List<SpawnGroup>(); protected string[] spawnSpots; protected const int AllSpots = 15;
+    protected static List<SpawnGroup> Single() { return Enumerable.Range(0, 4).Select(i => new SpawnGroup { Set = 1 << i, Name = "" }).ToList(); }
+    protected string GroupName(int g) { if (g >= groups.Count) return ""; var x = groups[g]; if (x.Name != "") return x.Name; string t = string.Join(" or ", Enumerable.Range(0, 4).Where(i => (x.Set >> i & 1) == 1).Select(i => spawnSpots[i]).ToArray()); return x.Set != 1 && x.Set != 2 && x.Set != 4 && x.Set != 8 && t.Length > 40 ? "Group " + (g + 1) : t; }
+    protected int GroupOf(int set) { return set == AllSpots ? -1 : groups.FindIndex(x => (set & ~x.Set) == 0); }   // -1: not marked, or spots from more than one group
+    protected int SetOf(int g) { return groups[g].Set; } protected double GroupP(int g, Func<int, double> p) { return g >= groups.Count ? 0 : Enumerable.Range(0, 4).Where(i => (groups[g].Set >> i & 1) == 1).Sum(p); }
+    // left click: this group or nothing. Right click: not this group
+    protected int Hit(int set, int g, bool no) { int x = groups[g].Set, v = no ? ((set & x) != 0 ? set & ~x : set | x) : (set & ~x) == 0 && set != AllSpots ? AllSpots : x; return v == 0 ? AllSpots : v; }
+    protected void Settle() { int all = 0, sum = 0; foreach (var x in read) { all |= x.Set; sum += x.Set; } groups = (all == AllSpots && sum == AllSpots ? read : firstGroups).Select(x => new SpawnGroup { Set = x.Set, Name = x.Name }).ToList(); for (int i = 0; read.Count == 0 && i < groups.Count; i++) if (sides[i] != null) groups[i].Name = sides[i]; Follow(); LayGroups(); }   // sides: names that the left and right of Shadows of Evil got before there were groups
+    protected abstract Control[] GroupButtons { get; } protected abstract int SpawnId { get; }
+    void LayGroups() { var b = GroupButtons; int top = blocks.Find(x => x.Id == SpawnId).Y + 18, n = groups.Count, step = SpawnId < 0 ? 40 : 30, h = n < 3 ? step + 10 : step - 3; for (int i = 0; i < b.Length; i++) { Place(b[i], new Rectangle(14 + 121 * (i % 2), top + step * (i / 2), n == 1 ? 238 : 117, h)); b[i].Visible = i < n; } }
+    void Regroup() { keys.Hush = true; try { using (var f = new GroupBox4(spawnSpots, groups, firstGroups)) { f.TopMost = TopMost; f.ShowDialog(this); if (f.Result == null) return; groups = f.Result; } } finally { keys.Hush = false; } overId = -99; LayGroups(); Reordered(); }
+
+    // ---- marking. Three keys: one moves to the next option, one confirms, one goes back. The skip comes after the last option
+    protected readonly List<int> done = new List<int>(), skipped = new List<int>(); int overId = -99, overAt;   // done: what the keys have handled, for going back. overAt: the option the three keys are on
+    protected abstract bool Live { get; } protected abstract int CountOf(int id); protected abstract int PlaceOf(int id); protected abstract bool Preset(int id); protected abstract void Skip(int id); public abstract void Choose(int o); public abstract void Undo(); public abstract void ShowAll(); protected abstract string StepName(int id);   // PlaceOf: which option is marked, -1 = none
+    protected virtual int Implied(int id) { return -1; }   // the option that follows from the other marks, -1 = none. The keys pass over it
+    protected void Merge() { for (int g = 0; g < Groups; g++) steps = Refit(steps, OrderOf(g)); }   // after a step was added to an older order: it goes where its row is
+    protected int Next() { if (!Live) return -1; for (int i = 0; i < steps.Length; i++) if (CountOf(steps[i]) > 1 && PlaceOf(steps[i]) < 0 && Implied(steps[i]) < 0 && !skipped.Contains(steps[i])) return i; return -1; }
+    protected int Over(int id) { if (overId != id) { overId = id; overAt = 0; } return overAt; } protected void Restep() { done.Clear(); skipped.Clear(); overId = -99; }
+    protected bool Here(int id, int place) { int s = keys.Three && keys.Ready ? Next() : -1; return s >= 0 && steps[s] == id && Over(id) == place; }
+    public void Walk(int key) {
+        if (!Live) return; int s = Next(), id = s < 0 ? -99 : steps[s], at = s < 0 ? 0 : Over(id); if (key == 0) { if (s < 0) return; overAt = at < CountOf(id) ? at + 1 : 0; ShowAll(); } else if (key == 1) { if (s < 0) return; if (at < CountOf(id)) Choose(at); else Skip(id); } else if (at > 0) { overAt--; ShowAll(); } else Return(s);
+    }
+    void Return(int s) {
+        while (done.Count > 0 && PlaceOf(done[done.Count - 1]) < 0 && !skipped.Contains(done[done.Count - 1])) done.RemoveAt(done.Count - 1);
+        if (done.Count == 0) { var l = steps.Take(s < 0 ? steps.Length : s).Where(x => PlaceOf(x) >= 0 && !Preset(x)).ToArray(); if (l.Length == 0) return; done.Add(l[l.Length - 1]); }
+        overId = done[done.Count - 1]; overAt = Math.Max(0, PlaceOf(overId)); Undo();
+    }
+    // the title of the step lights up while the three keys are on its skip
+    protected string Steer() {
+        int s = keys.Ready ? Next() : -1, id = s < 0 ? -99 : steps[s]; bool skip = s >= 0 && keys.Three && Over(id) == CountOf(id); foreach (var b in blocks) b.Title.BackColor = skip && b.Id == id ? Pal.On : Pal.Card; var m = keys.Mark; bool back = done.Count > 0;
+        if (s < 0) return "Marks save by themselves. Click anything else you find." + (keys.Three && keys.Ready && back && m[2].Vk != 0 ? " " + m[2].Shown + " goes back." : "");
+        if (keys.Three) return (skip ? "Skip " + StepName(id) + "? " : "Now: " + StepName(id) + ". ") + m[1].Shown + " confirms" + (m[0].Vk == 0 ? "" : ", " + m[0].Shown + (skip ? " starts over" : " is next")) + (m[2].Vk == 0 ? "" : ", " + m[2].Shown + " goes back") + "." + (skip ? "" : " Skip comes after the last one.");
+        return "Next with your keys: " + StepName(id) + "." + (m[3].Vk == 0 ? "" : (CountOf(id) < 4 ? " " + m[3].Shown + " skips it." : "") + (back ? " Hold " + m[3].Shown + " to go back." : ""));
+    }
+}
+public class SpawnGroup { public int Set; public string Name; }   // Set: one bit for every spot in it. Name: empty = named after its spots
+// the window with the spawn groups: a number for every spot, and a name for every number
+public class GroupBox4 : Form {
+    public List<SpawnGroup> Result; public GroupBox4(string[] spot, List<SpawnGroup> now, List<SpawnGroup> first) {
+        BackColor = Pal.Card; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent; Text = "Spawn groups"; ClientSize = new Size(560, 424);
+        Action<string, int, int, int, Color> word = (t, x, y, w, c) => Controls.Add(new Label { Text = t, ForeColor = c, UseMnemonic = false, Bounds = new Rectangle(x, y, w, 18) }); word("Spots with the same number are one group. Marking it means you spawned on any of its spots.", 14, 10, 532, Pal.Dim);
+        var at = new int[4]; var pick = new Tog[4, 4]; var name = new TextBox[4]; var tag = new Label[4]; Action show = () => { for (int g = 0; g < 4; g++) { bool any = at.Contains(g); for (int i = 0; i < 4; i++) pick[i, g].Set(at[i] == g); name[g].Enabled = any; tag[g].ForeColor = any ? Pal.Tx : Pal.Line; } };
+        Action<List<SpawnGroup>> load = l => { for (int g = 0; g < 4; g++) { name[g].Text = g < l.Count ? l[g].Name : ""; for (int i = 0; i < 4 && g < l.Count; i++) if ((l[g].Set >> i & 1) == 1) at[i] = g; } show(); };
+        for (int i = 0; i < 4; i++) { int q = i, y = 38 + 34 * i; word(spot[i], 14, y + 6, 330, Pal.Tx); for (int g = 0; g < 4; g++) { int n = g; var b = pick[i, g] = new Tog("" + (g + 1), 352 + 49 * g, y, 46, 28); b.Click += delegate { at[q] = n; show(); }; Controls.Add(b); } }
+        word("Names. An empty box shows the spots' own names.", 14, 184, 532, Pal.Dim); for (int g = 0; g < 4; g++) { int y = 210 + 32 * g; tag[g] = new Label { Text = "Group " + (g + 1), Bounds = new Rectangle(14, y + 4, 80, 18) }; Controls.Add(tag[g]); name[g] = new TextBox { MaxLength = 40, BackColor = Pal.Btn, ForeColor = Pal.Tx, BorderStyle = BorderStyle.FixedSingle, Bounds = new Rectangle(100, y, 446, 24) }; Controls.Add(name[g]); }
+        Action<string, int, int, Action> key = (t, x, w, a) => { var b = new Tog(t, x, 380, w, 30); b.Click += delegate { a(); }; Controls.Add(b); }; key("No groups", 14, 100, () => load(new[] { 1, 2, 4, 8 }.Select(x => new SpawnGroup { Set = x, Name = "" }).ToList())); if (first.Count < 4) key("Default groups", 122, 116, () => load(first)); key("Cancel", 338, 100, Close);
+        key("Save", 446, 100, () => { Result = Enumerable.Range(0, 4).Where(g => at.Contains(g)).Select(g => new SpawnGroup { Name = name[g].Text.Trim(), Set = Enumerable.Range(0, 4).Where(i => at[i] == g).Sum(i => 1 << i) }).ToList(); Close(); }); load(now); Shown += delegate { ActiveControl = null; };
+    }
+}
+// the window with all the names. An empty box brings the first name back
+public class NameBox : Form {
+    public NameBox(List<NameSet> l) {
+        BackColor = Pal.Card; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent; Text = "Rename places"; ClientSize = new Size(660, 560);
+        Controls.Add(new Label { Text = "Type your own names on the right. An empty box brings the original back. Predictions stay the same.", ForeColor = Pal.Dim, Bounds = new Rectangle(14, 10, 632, 18) }); var p = new Panel { AutoScroll = true, Bounds = new Rectangle(0, 36, 660, 470) }; Controls.Add(p); int y = 0; var box = new List<TextBox>();
+        foreach (var n in l) { p.Controls.Add(new Label { Text = n.Title, ForeColor = Pal.Guess, UseMnemonic = false, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Bounds = new Rectangle(14, y + 6, 600, 18) }); y += 28; for (int i = 0; i < n.Now.Length; i++) { p.Controls.Add(new Label { Text = n.First[i], UseMnemonic = false, Bounds = new Rectangle(14, y + 4, 300, 18) }); var t = new TextBox { Text = n.Now[i], MaxLength = 40, BackColor = Pal.Btn, ForeColor = Pal.Tx, BorderStyle = BorderStyle.FixedSingle, Bounds = new Rectangle(322, y, 300, 24) }; p.Controls.Add(t); box.Add(t); y += 28; } y += 4; }
+        var back = new Tog("Original names", 14, 516, 150, 30); back.Click += delegate { int k = 0; foreach (var n in l) foreach (var x in n.First) box[k++].Text = x; }; Controls.Add(back); var stop = new Tog("Cancel", 402, 516, 118, 30); stop.Click += delegate { Close(); }; Controls.Add(stop);
+        var ok = new Tog("Save", 528, 516, 118, 30); ok.Click += delegate { int k = 0; foreach (var n in l) for (int i = 0; i < n.Now.Length; i++) { string t = box[k++].Text.Trim(); n.Now[i] = t == "" ? n.First[i] : t; } Close(); }; Controls.Add(ok);
+    }
+}
 // one spot you can mark: left click = it's here, right click = it's not here
 public class Spot : Control, IDrawn { new int Width { get { return (int)Math.Round(base.Width / Look.K); } } new int Height { get { return (int)Math.Round(base.Height / Look.K); } }
-    public int Id, V; public double P; public int Mark; public bool Known, Off, Want, Bare, Pick, Soft, Slim, Wrap; public float[][] Art;   // Slim: no room for the chance.  Soft: not checked in the game yet, so orange instead of green. Pick: the answer for the seed that was taken. Mark: 1 = here, -1 = not here. P: the chance. Known: P means something. Want: on the "What you want" page
+    public int Id, V; public double P; public int Mark; public bool Here, Known, Off, Want, Bare, Pick, Soft, Slim, Wrap, Auto; public float[][] Art;   // Auto: filled in by the tool, because the other marks leave nothing else. Slim: no room for the chance.  Soft: not checked in the game yet, so orange instead of green. Pick: the answer for the seed that was taken. Mark: 1 = here, -1 = not here. P: the chance. Known: P means something. Want: on the "What you want" page
     public Spot() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.StandardDoubleClick, false); Cursor = Cursors.Hand; Font = new Font("Segoe UI", 8.25f); }
     static Color Mix(Color a, Color b, double t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
-    protected override void OnPaint(PaintEventArgs e) {
-        var g = e.Graphics; g.ScaleTransform(Look.K, Look.K); bool lit = Known && Mark == 0 && !Want, show = lit && !Bare && !Slim; Color back = Mark > 0 ? (Want ? Pal.Good : Pal.On) : Mark < 0 || Off ? Pal.Bg : lit ? Pick ? (Soft ? Pal.Warn : Pal.Good) : Mix(Pal.Btn, Soft ? Pal.Warn : Pal.Good, Math.Max(0, Math.Min(1, (P - 0.55) / 0.35))) : Pal.Btn, ink = Mark < 0 || Off ? Color.FromArgb(120, 127, 140) : Pal.Tx;
+    protected override void OnPaint(PaintEventArgs e) { Body(e); if (Auto) using (var p = new Pen(Pal.On, 2)) { p.DashStyle = DashStyle.Dash; e.Graphics.DrawRectangle(p, 2, 2, Width - 4, Height - 4); } if (Here) using (var p = new Pen(Color.FromArgb(240, 160, 70), 3)) e.Graphics.DrawRectangle(p, 1, 1, Width - 3, Height - 3); }   // Here: the three keys are on it
+    void Body(PaintEventArgs e) {
+        var g = e.Graphics; g.ScaleTransform(Look.K, Look.K); bool lit = Known && Mark == 0 && !Want, show = lit && !Bare && !Slim; Color back = Auto ? Mix(Pal.Btn, Pal.On, 0.35) : Mark > 0 ? (Want ? Pal.Good : Pal.On) : Mark < 0 || Off ? Pal.Bg : lit ? Pick ? (Soft ? Pal.Warn : Pal.Good) : Mix(Pal.Btn, Soft ? Pal.Warn : Pal.Good, Math.Max(0, Math.Min(1, (P - 0.55) / 0.35))) : Pal.Btn, ink = Mark < 0 || Off ? Color.FromArgb(120, 127, 140) : Pal.Tx;
         g.Clear(back); var f = TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding; bool tiny = Width < 100 && !Wrap; if (Art != null) { Picture(g, back, ink); return; } int w = Width - (show ? 42 : 12);
         // two lines at most; a single line sits in the middle
-        var z = Look.MeasureText(g, Text, Font, new Size(Bare ? 200 : w, 100), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding); int top = Math.Max(0, (Height - z.Height) / 2);
-        Look.DrawText(g, Text, Font, new Rectangle(Bare ? 3 : 6, top, Bare ? Width : w, Height - top), ink, tiny ? f & ~TextFormatFlags.WordBreak & ~TextFormatFlags.VerticalCenter : TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+        var font = Font; var z = Look.MeasureText(g, Text, font, new Size(Bare ? 200 : w, 100), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding); for (float sz = 7.5f; !Bare && z.Height > Height && sz > 6; sz--) { font = Look.Plain(sz); z = Look.MeasureText(g, Text, font, new Size(Bare ? 200 : w, 100), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding); } int top = Math.Max(0, (Height - z.Height) / 2);
+        Look.DrawText(g, Text, font, new Rectangle(Bare ? 3 : 6, top, Bare ? Width : w, Height - top), ink, tiny ? f & ~TextFormatFlags.WordBreak & ~TextFormatFlags.VerticalCenter : TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
         if (Mark < 0) using (var p = new Pen(ink)) g.DrawLine(p, 4, Height / 2, Width - 5, Height / 2);
         if (show) using (var b = new Font("Segoe UI", 8.5f, P > 0.6 || Pick ? FontStyle.Bold : FontStyle.Regular)) Look.DrawText(g, Helper.Pc(P), b, new Rectangle(Width - 40, 0, 36, Height), P > 0.6 || Pick ? Pal.Tx : Pal.Dim, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
@@ -476,26 +646,21 @@ public class Spot : Control, IDrawn { new int Width { get { return (int)Math.Rou
     }
 }
 public class Aim { public uint Press; public double Cue, Chance; public bool Practice; }   // Press: the exact millisecond the key should go down. Cue: when GO comes, earlier or later by your habit
-public class KeyPick { public string Name; public int Vk, After; }   // After: 0 = the key restarts right away, otherwise which press of it after Esc confirms the restart in the pause menu
 public class Helper : ToolForm {
-    [DllImport("winmm.dll")] static extern uint timeGetTime(); [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p); [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    [DllImport("winmm.dll")] static extern uint timeGetTime(); [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p); 
     [StructLayout(LayoutKind.Sequential)] struct Throttle { public uint Version, Control, State; } [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int what, ref Throttle t, int size); [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     // Windows 11 makes a program's clock coarser (about 16 ms) when its window is covered, which is always the case during a game. This asks it not to
     public static void KeepClock() { try { var t = new Throttle { Version = 1, Control = 5, State = 0 }; SetProcessInformation(GetCurrentProcess(), 4, ref t, 12); } catch { } }
     static readonly Color orange = Color.FromArgb(240, 160, 70);
-    static KeyPick Kp(string n, int vk, int after) { return new KeyPick { Name = n, Vk = vk, After = after }; }
-    public static readonly List<KeyPick> Keys2 = new[] { Kp("Pick one", 0, 0) }.Concat(Enumerable.Range(1, 12).Select(i => Kp("F" + i, 0x6F + i, 0))).Concat(new[] { "1st", "2nd", "3rd" }.SelectMany((n, i) => new[] { Kp("Menu: " + n + " click after Esc", 1, i + 1), Kp("Menu: " + n + " Enter after Esc", 13, i + 1), Kp("Menu: " + n + " Space after Esc", 32, i + 1) }).OrderBy(k => k.Vk == 1 ? 0 : k.Vk))
-        .Concat(new[] { Kp("Insert", 0x2D, 0), Kp("Home", 0x24, 0), Kp("End", 0x23, 0), Kp("Page Up", 0x21, 0), Kp("Page Down", 0x22, 0), Kp("Delete", 0x2E, 0), Kp("Mouse 3", 4, 0), Kp("Mouse 4", 5, 0), Kp("Mouse 5", 6, 0) }).Concat(Enumerable.Range(0, 10).Select(i => Kp("Numpad " + i, 0x60 + i, 0))).Concat(Enumerable.Range(0, 10).Select(i => Kp("" + i, 0x30 + i, 0))).Concat(Enumerable.Range(0, 26).Select(i => Kp("" + (char)(65 + i), 0x41 + i, 0))).ToList();
     // Of the shield only the part that can be at the Generator 3 wall gun is on the page, as a yes (V = 2, its place in the game's list) or a no (V = 3)
     const int Gen3 = 15; static int Bits(Spot s) { return s.Id == Gen3 && s.V == 3 ? 3 : 1 << s.V; } static readonly string[] Gen3Words = { "Yes, by the wall gun", "No" };
     // four keys that mark what you see without leaving the game: option 1 to 4 of whatever comes next in this order. -1 character, -2 spawn, the rest are items
-    static readonly int[] Normal = { -1, -2, Core.Box, Gen3, 0 }; int[] steps = Normal; static readonly string[] StepNames = { "who you are", "where you spawned", "first box", "shield part at the Generator 3 wall gun", "ice record" };
-    public static readonly List<KeyPick> MarkKeys = new[] { Kp("Off", 0, 0) }.Concat(Keys2.Where(k => k.Vk != 0 && k.After == 0)).ToList();
-    readonly KeyPick[] mark = new[] { "F2", "F3", "F4", "F5" }.Select(n => MarkKeys.Find(k => k.Name == n)).ToArray(); readonly ComboBox[] markBox = new ComboBox[4]; readonly List<int> done = new List<int>(), skipped = new List<int>();   // done: what the keys have handled, for going back
-    readonly string file; volatile KeyPick pick = Keys2[0]; bool stop, loading, timed, sound = true, wantPage; int restarts;
+    static readonly int[] Normal = { -1, -2, Core.Box, Gen3, 0 };  static readonly string[] StepNames = { "who you are", "where you spawned", "first box", "shield part at the Generator 3 wall gun", "ice record" };
+    KeyPick[] mark { get { return keys.Mark; } } KeyPick pick { get { return keys.Restart; } } 
+    readonly string file; bool stop, loading, timed, sound = true, wantPage; int restarts;
     List<Seen> games = new List<Seen>(); Seen now; int[] goal = new Seen().Open; readonly List<int> habit = new List<int>();   // games: finished restarts. now: the one you're playing
     Core.Model model; Core.Guess guess; bool nothingFits, wider, hit, exact = true; Tog tExact; uint taken, ruled; int workNo;
-    ComboBox key; Label lRestart, lHint, lVerdict, lSeed, lLearn, lMore, lSay, lHabit, lNext, lWant, lLater, lRest, lEarly, lSnow; Tog tTimer, tBack, tClear, tForget, top, tStop, tSound; Tog[] who, begin, tabs, plansT; Tog tPractice; Panel pMap, pTimer, pSky; ClockPanel clock; readonly List<Spot> spots = new List<Spot>(); Spot[,] sky = new Spot[2, 3], five = new Spot[1, 3];
+    Label lRestart, lHint, lVerdict, lSeed, lLearn, lMore, lSay, lHabit, lNext, lWant, lLater, lRest, lEarly, lSnow; Tog tTimer, tBack, tClear, tForget, top, tStop, tSound; Tog[] who, begin, tabs, plansT; Tog tPractice; Panel pMap, pTimer, pSky; ClockPanel clock; readonly List<Spot> spots = new List<Spot>(); Spot[,] sky = new Spot[2, 3], five = new Spot[1, 3];
     public static string Pc(double p) { return p > 0.995 ? "99%" : p < 0.005 ? "<1%" : (100 * p).ToString("0") + "%"; }
     public static int Only(int open) { return open == 1 ? 0 : open == 2 ? 1 : open == 4 ? 2 : -1; }
     static string Up(uint t) { return string.Format("{0}:{1:00}:{2:00}.{3:000}", t / 3600000, t / 60000 % 60, t / 1000 % 60, t % 1000); }
@@ -511,23 +676,23 @@ public class Helper : ToolForm {
     }
     void One(Tog[] t, int i) { for (int k = 0; k < t.Length; k++) t[k].Set(k == i); }
     public Helper(string data) {
-        file = data; BackColor = Pal.Bg; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; Text = "BO3 RNG Tool - Origins"; ClientSize = new Size(1296, 746); KeepClock(); timeBeginPeriod(1);
+        steps = Normal; file = data; BackColor = Pal.Bg; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; Text = "BO3 RNG Tool - Origins"; ClientSize = new Size(1296, 746); KeepClock(); timeBeginPeriod(1);
         // --- left: the restart, who you are and what the tool has learned
         var a = Card(12, 266, "1.  Restart", 120); tTimer = T(a, "Restart timer", 142, 9, 110, 26, delegate { timed = !timed; Pages(); });
-        L(a, "Restart key", 14, 46, 76, 20, 9, Pal.Dim); key = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Pal.Btn, ForeColor = Pal.Tx, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9f), DropDownHeight = 420 }; key.Items.AddRange(Keys2.Select(k => k.Name).ToArray()); key.SetBounds(92, 42, 160, 26); a.Controls.Add(key); key.SelectedIndex = 0; key.SelectedIndexChanged += delegate { pick = Keys2[key.SelectedIndex]; for (int i = 0; i < 4; i++) if (!loading && pick.After == 0 && mark[i].Vk == pick.Vk) SetMark(i, MarkKeys[0]); Save(); ShowAll(); };
+        L(a, "Restart key", 14, 46, 76, 20, 9, Pal.Dim); keys = new KeySet(this, a, Save, ShowAll);
         lRestart = L(a, "", 14, 76, 240, 24, 11, Pal.Tx, true); lHint = L(a, "", 14, 100, 240, 50, 8.5f, Pal.Dim);
         tBack = T(a, "Not a restart", 14, 152, 117, 24, Back); tClear = T(a, "Clear marks", 135, 152, 117, 24, delegate { if (now == null) return; now = Start(now.Press); Fresh(); Changed(); });
-        L(a, "Who are you?", 14, 182, 110, 18, 9, Pal.Dim); same = SameBox(a, Core.Who); same.SelectedIndexChanged += delegate { always = same.SelectedIndex - 1; if (loading) return; if (now != null && now.Char < 0) now.Char = always; Changed(); }; who = new Tog[4]; for (int i = 0; i < 4; i++) { int q = i; who[i] = T(a, Core.Who[i], 14 + 121 * (i % 2), 200 + 30 * (i / 2), 117, 27, delegate { if (now == null) return; now.Char = now.Char == q ? -1 : q; Changed(); }); }
-        L(a, "Where did you spawn?", 14, 262, 200, 18, 9, Pal.Dim); begin = new Tog[4]; for (int i = 0; i < 4; i++) { int q = i; begin[i] = T(a, Core.Spawns[i], 14 + 121 * (i % 2), 280 + 40 * (i / 2), 117, 37, delegate { if (now == null) return; now.Spawn = now.Spawn == q ? -1 : q; Changed(); }); begin[i].Font = new Font("Segoe UI", 8f); }
-        lVerdict = L(a, "", 14, 364, 238, 42, 13, Pal.Tx, true); lVerdict.TextAlign = ContentAlignment.MiddleCenter; lVerdict.BackColor = Pal.Btn; lSeed = L(a, "", 14, 410, 238, 64, 8.5f, Pal.Dim);
+        int n0 = a.Controls.Count; L(a, "Who are you?", 14, 182, 110, 18, 9, Pal.Dim); same = SameBox(a, Core.Who); same.SelectedIndexChanged += delegate { always = same.SelectedIndex - 1; if (loading) return; if (now != null && now.Char < 0) now.Char = always; Changed(); }; who = new Tog[4]; for (int i = 0; i < 4; i++) { int q = i; who[i] = T(a, Core.Who[i], 14 + 121 * (i % 2), 200 + 30 * (i / 2), 117, 27, delegate { if (now == null) return; now.Char = now.Char == q ? -1 : q; Changed(); }); }
+        Take(0, -1, 182, 80, Since(a, n0)); n0 = a.Controls.Count; L(a, "Where did you spawn?", 14, 262, 200, 18, 9, Pal.Dim); begin = new Tog[4]; for (int i = 0; i < 4; i++) { int q = i; begin[i] = T(a, Core.Spawns[i], 14 + 121 * (i % 2), 280 + 40 * (i / 2), 117, 37, delegate { if (now == null) return; now.Spawn = Hit(now.Spawn, q, false); Changed(); }); begin[i].Font = new Font("Segoe UI", 8f); }
+        Take(0, -2, 262, 100, Since(a, n0)); lVerdict = L(a, "", 14, 364, 238, 42, 13, Pal.Tx, true); lVerdict.TextAlign = ContentAlignment.MiddleCenter; lVerdict.BackColor = Pal.Btn; lSeed = L(a, "", 14, 410, 238, 64, 8.5f, Pal.Dim);
         L(a, "Restart delay", 14, 478, 96, 20, 9.5f, Pal.Tx, true); L(a, "Give or take", 111, 479, 74, 18, 8.75f, Pal.Dim); giveBox = GiveBox(a, 474); giveBox.SelectedIndexChanged += delegate { give = Gives[giveBox.SelectedIndex]; if (loading) return; Save(); Work(); }; lLearn = L(a, "", 14, 498, 238, 82, 8.75f, Pal.Tx);
-        L(a, "Marking keys", 14, 584, 82, 18, 9, Pal.Dim); T(a, "Order", 98, 580, 54, 21, delegate { using (var f = new OrderBox("Origins", Normal, steps, StepName, x => { steps = x; Save(); lHint.Text = ""; ShowAll(); })) { f.TopMost = TopMost; f.ShowDialog(this); } }).Font = new Font("Segoe UI", 8.25f); tExact = T(a, "", 156, 580, 96, 21, delegate { exact = !exact; Save(); Work(); ShowAll(); }); tExact.Font = new Font("Segoe UI", 8.25f); for (int i = 0; i < 4; i++) { int q = i; var m = markBox[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Pal.Btn, ForeColor = Pal.Tx, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.25f), DropDownHeight = 420, DropDownWidth = 90 }; m.Items.AddRange(MarkKeys.Select(k => k.Name).ToArray()); m.SetBounds(14 + 60 * i, 604, 58, 24); a.Controls.Add(m); m.SelectedIndex = MarkKeys.IndexOf(mark[i]); m.SelectedIndexChanged += delegate { SetMark(q, MarkKeys[markBox[q].SelectedIndex]); }; }
+        T(a, "Order", 110, 580, 42, 21, delegate { using (var f = new OrderBox("Origins", Normal, steps, StepName, x => { steps = x; Follow(); Save(); lHint.Text = ""; ShowAll(); }, FirstRows)) { f.TopMost = TopMost; f.ShowDialog(this); } }).Font = new Font("Segoe UI", 8.25f); tExact = T(a, "", 156, 580, 96, 21, delegate { exact = !exact; Save(); Work(); ShowAll(); }); tExact.Font = new Font("Segoe UI", 8.25f);
         tForget = T(a, "Forget all games", 14, 640, 128, 24, Forget); top = T(a, "Stay on top", 148, 640, 104, 24, delegate { top.Set(!top.Sel); TopMost = top.Sel; });
         // --- middle: every spot
         var b = Card(290, 650, "2.  Where is everything?", 210); lWant = L(b, "", 228, 14, 410, 20, 8.75f, Pal.Dim); lWant.TextAlign = ContentAlignment.TopRight; tabs = new[] { T(b, "What I found", 446, 8, 92, 26, delegate { wantPage = false; Pages(); }), T(b, "What I want", 542, 8, 94, 26, delegate { wantPage = true; Pages(); }) };
         lEarly = L(b, "SEEN EARLY: MARK THESE", 14, 40, 300, 16, 8, orange, true); lRest = L(b, "THE REST: THE TOOL TELLS YOU, OR MARK WHAT YOU SEE", 14, 206, 400, 16, 8, orange, true);
-        int[] order = { Core.Box, Gen3, 0, 16, 17, 1, 2, 3, 4, 5 }; for (int r = 0; r < order.Length; r++) { int id = order[r], y = (r < 3 ? 60 : 85) + 47 * r; var t = Core.Items[id]; bool yes = id == Gen3; L(b, yes ? "Shield at Gen 3" : t.Name, 14, y + 14, 95, 18, 8.75f, Pal.Tx); int n = yes ? 2 : t.N, w = n == 3 ? 174 : 263; for (int v = 0; v < n; v++) spots.Add(Mark(b, id, yes ? v + 2 : v, yes ? Gen3Words[v] : t.Spots[v], 110 + (w + 3) * v, y, w, 44)); }
-        int ty = 558; L(b, "Church torches", 14, ty + 12, 92, 18, 8.75f, Pal.Tx); for (int i = 0; i < 3; i++) for (int v = 0; v < 2; v++) spots.Add(Mark(b, 8 + i, v, Core.Items[8 + i].Spots[v], 110 + 158 * i + 74 * v, ty, 71, 40)); L(b, "then 4", 584, ty + 12, 50, 18, 8.75f, Pal.Dim);
+        int[] order = { Core.Box, Gen3, 0, 16, 17, 1, 2, 3, 4, 5 }; for (int r = 0; r < order.Length; r++) { int id = order[r], y = (r < 3 ? 60 : 85) + 47 * r; var t = Core.Items[id]; bool yes = id == Gen3; n0 = b.Controls.Count; L(b, yes ? "Shield at Gen 3" : t.Name, 14, y + 14, 95, 18, 8.75f, Pal.Tx); int n = yes ? 2 : t.N, w = n == 3 ? 174 : 263; for (int v = 0; v < n; v++) spots.Add(Mark(b, id, yes ? v + 2 : v, yes ? Gen3Words[v] : t.Spots[v], 110 + (w + 3) * v, y, w, 44)); Take(r < 3 ? 1 : 2, id, y, 47, Since(b, n0)); }
+        int ty = 558; n0 = b.Controls.Count; L(b, "Church torches", 14, ty + 12, 92, 18, 8.75f, Pal.Tx); for (int i = 0; i < 3; i++) for (int v = 0; v < 2; v++) spots.Add(Mark(b, 8 + i, v, Core.Items[8 + i].Spots[v], 110 + 158 * i + 74 * v, ty, 71, 40)); L(b, "then 4", 584, ty + 12, 50, 18, 8.75f, Pal.Dim); Take(2, 8, ty - 2, 47, Since(b, n0));
         pSky = new Panel { BackColor = Pal.Card }; pSky.SetBounds(0, 606, 650, 62); b.Controls.Add(pSky); L(pSky, "Weather", 14, 28, 92, 18, 8.75f, Pal.Tx);
         for (int i = 0; i < 2; i++) { L(pSky, "Round " + (i + 4), 110 + 266 * i, 0, 200, 15, 7.5f, Pal.Dim); for (int v = 0; v < 3; v++) sky[i, v] = Mark(pSky, -1 - i, v, Core.Sky[v], 110 + 266 * i + 88 * v, 17, 85, 40); }
         lLater = L(b, "The grey ones are picked after the load, so the timer can't aim for them. More than one spot in a row is fine.", 14, 618, 620, 34, 8.75f, Pal.Dim);
@@ -537,6 +702,7 @@ public class Helper : ToolForm {
         pTimer = new Panel { BackColor = Pal.Card }; pTimer.SetBounds(0, 40, 332, 630); c.Controls.Add(pTimer); clock = new ClockPanel(); clock.SetBounds(12, 0, 308, 150); pTimer.Controls.Add(clock); lSay = L(pTimer, "", 14, 158, 304, 74, 9, Pal.Tx); lNext = L(pTimer, "", 14, 236, 304, 68, 9, Pal.Dim); plansT = new Tog[4]; for (int i = 0; i < 4; i++) { int q = i; plansT[i] = T(pTimer, "", 14, 308 + 40 * i, 304, 36, delegate { if (q < plans.Count) Arm(plans[q], false); }); plansT[i].Visible = false; }
         tStop = T(pTimer, "Stop the countdown", 14, 308, 304, 36, delegate { Disarm(); lSay.Text = "Stopped."; Replan(); }); tStop.Visible = false; tPractice = T(pTimer, "Practice, 10 seconds", 14, 474, 150, 28, delegate { Arm(new Core.Moment { Press = unchecked((uint)(long)(Uptime.Now() + Bias) + 10000), Chance = -1 }, true); }); tSound = T(pTimer, "Beeps on", 168, 474, 150, 28, delegate { sound = !sound; if (aim != null) Beeps(); ShowHabit(); Save(); }); lHabit = L(pTimer, "", 14, 510, 304, 84, 8.5f, Pal.Dim); T(pTimer, "Reset my timing", 14, 600, 120, 24, delegate { habit.Clear(); Save(); ShowHabit(); Replan(); });
         head = c.Controls.OfType<Label>().First(); clock.Set("Ready", "", 0, false);
+        spawnSpots = Core.Spawns; groups = firstGroups = Single(); named.Add(new NameSet(-2, "Where did you spawn?", Core.Spawns)); foreach (int id in order) named.Add(new NameSet(id, id == Gen3 ? "Shield part at Generator 3" : Core.Items[id].Name, id == Gen3 ? Gen3Words : Core.Items[id].Spots));
         Finish(data); Load2(); Pages(); beat = new System.Windows.Forms.Timer { Interval = 33 }; beat.Tick += delegate { Beat(); }; beat.Start(); FormClosing += delegate { stop = true; beat.Stop(); Hush(); Save(); };
         Shown += delegate { ActiveControl = null; };
         HandleCreated += delegate { if (started) return; started = true; new Thread(Watch) { IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start(); Work(); };
@@ -561,25 +727,23 @@ public class Helper : ToolForm {
     }
     void Changed() { Save(); Work(); ShowAll(); }
     // ---- the marking keys
-    void Fresh() { done.Clear(); skipped.Clear(); taken = ruled = 0; }
-    // one key can only do one thing, so a key that was in use elsewhere is switched off there
-    void SetMark(int i, KeyPick k) {
-        if (mark[i] == k) return; if (k.Vk != 0 && pick.After == 0 && k.Vk == pick.Vk) { k = MarkKeys[0]; lHint.Text = pick.Name + " already restarts the game."; } mark[i] = k; if (k.Vk != 0) for (int j = 0; j < 4; j++) if (j != i && mark[j].Vk == k.Vk) { mark[j] = MarkKeys[0]; markBox[j].SelectedIndex = 0; }
-        if (markBox[i].SelectedIndex != MarkKeys.IndexOf(k)) markBox[i].SelectedIndex = MarkKeys.IndexOf(k); Save(); ShowAll();
-    }
-    bool Marked(int id) { return id == -1 ? now.Char >= 0 : id == -2 ? now.Spawn >= 0 : id == Gen3 ? now.Open[id] == 4 || (now.Open[id] & 4) == 0 : Only(now.Open[id]) >= 0; }
-    int Next() { if (now == null) return -1; for (int i = 0; i < steps.Length; i++) if (!Marked(steps[i]) && !skipped.Contains(steps[i])) return i; return -1; } static string StepName(int id) { return StepNames[Array.IndexOf(Normal, id)]; }
+    void Fresh() { Restep(); taken = ruled = 0; }
+    protected override bool Live { get { return now != null; } } protected override bool Preset(int id) { return id == -1 && now.Char == always; } protected override int CountOf(int id) { return id == -2 ? groups.Count : id < 0 ? 4 : id == Gen3 ? 2 : Core.Items[id].N; }
+    protected override int PlaceOf(int id) { return id == -1 ? now.Char : id == -2 ? GroupOf(now.Spawn) : id == Gen3 ? now.Open[id] == 4 ? 0 : (now.Open[id] & 4) == 0 ? 1 : -1 : Only(now.Open[id]); }
+    protected override Control[] GroupButtons { get { return begin; } } protected override int SpawnId { get { return -2; } }
+    protected override void Reordered() { Save(); ShowAll(); } protected override void Skip(int id) { skipped.Add(id); done.Remove(id); done.Add(id); Changed(); }
+    protected override string StepName(int id) { return StepNames[Array.IndexOf(Normal, id)]; }
     // option 0 to 3 for the next step. On the items key 4 means that you didn't see it
-    public void Choose(int o) {
-        int s = Next(); if (s < 0) return; int id = steps[s]; if (id == -1) now.Char = o; else if (id == -2) now.Spawn = o; else if (o == 3) skipped.Add(id); else if (id == Gen3) { if (o > 1) return; now.Open[id] = o == 0 ? 4 : 3; } else if (o < Core.Items[id].N) now.Open[id] = 1 << o; else return; done.Remove(id); done.Add(id); Changed();
+    public override void Choose(int o) {
+        int s = Next(); if (s < 0) return; int id = steps[s]; if (id == -1) now.Char = o; else if (id == -2 && o < groups.Count) now.Spawn = SetOf(o); else if (o == 3) { Skip(id); return; } else if (id == -2) return; else if (id == Gen3) { if (o > 1) return; now.Open[id] = o == 0 ? 4 : 3; } else if (o < Core.Items[id].N) now.Open[id] = 1 << o; else return; done.Remove(id); done.Add(id); Changed();
     }
-    public void Undo() { if (now == null || done.Count == 0) return; int id = done[done.Count - 1]; done.RemoveAt(done.Count - 1); skipped.Remove(id); if (id == -1) now.Char = -1; else if (id == -2) now.Spawn = -1; else now.Open[id] = Core.Items[id].Full; Changed(); }
+    public override void Undo() { if (now == null || done.Count == 0) return; int id = done[done.Count - 1]; done.RemoveAt(done.Count - 1); skipped.Remove(id); if (id == -1) now.Char = -1; else if (id == -2) now.Spawn = AllSpots; else now.Open[id] = Core.Items[id].Full; Changed(); }
     // the keys are written in front of the options of the step they are on
-    static string Hint(KeyPick k) { return k.Vk == 0 ? "" : k.Name.Replace("Numpad ", "N").Replace("Page Up", "PgUp").Replace("Page Down", "PgDn").Replace("Insert", "Ins").Replace("Delete", "Del").Replace("Mouse ", "M") + ": "; }
     void ShowKeys() {
-        int s = mark.All(k => k.Vk == 0) ? -1 : Next(), id = s < 0 ? -99 : steps[s]; for (int i = 0; i < 4; i++) { string t = (id == -1 ? Hint(mark[i]) : "") + Core.Who[i], u = (id == -2 ? Hint(mark[i]) : "") + Core.Spawns[i]; if (who[i].Text != t) who[i].Text = t; if (begin[i].Text != u) begin[i].Text = u; }
-        foreach (var x in spots) if (steps.Contains(x.Id)) { int k = x.Id == Gen3 ? x.V - 2 : x.V; x.Text = (x.Id == id && !wantPage ? Hint(mark[k]) : "") + (x.Id == Gen3 ? Gen3Words[k] : Core.Items[x.Id].Spots[k]); }
-        if (now != null && !lHint.Text.StartsWith("Couldn't")) lHint.Text = s < 0 ? "Marks save by themselves. Click anything else you find." : "Next with your keys: " + StepName(id) + "." + (id >= 0 && mark[3].Vk != 0 ? " " + mark[3].Name + " skips it." : "") + (done.Count > 0 && mark[3].Vk != 0 ? " Hold " + mark[3].Name + " to go back." : "");
+        int s = keys.Ready ? Next() : -1, id = s < 0 ? -99 : steps[s]; Func<int, int, string> key = (x, k) => x == id && !keys.Three && !wantPage && k < 4 ? KeyNames.Hint(mark[k]) : "";
+        for (int i = 0; i < 4; i++) { string t = key(-1, i) + Core.Who[i], u = key(-2, i) + GroupName(i); if (who[i].Text != t) who[i].Text = t; if (begin[i].Text != u) begin[i].Text = u; who[i].Point(Here(-1, i)); begin[i].Point(Here(-2, i)); }
+        foreach (var x in spots) { int k = x.Id == Gen3 ? x.V - 2 : x.V; x.Text = key(x.Id, k) + (x.Id == Gen3 ? Gen3Words[k] : Core.Items[x.Id].Spots[k]); x.Here = !wantPage && Here(x.Id, k); }
+        string say = Steer(); if (now != null && !lHint.Text.StartsWith("Couldn't")) lHint.Text = say;
     }
     void Back() { if (now == null) return; Fresh(); restarts = Math.Max(0, restarts - 1); now = games.Count > 0 && games[games.Count - 1].Any ? games[games.Count - 1] : null; if (now != null) games.RemoveAt(games.Count - 1); Changed(); lHint.Text = now == null ? "Taken back. Waiting for a restart." : "Back to the restart before that one (uptime " + Up(now.Press) + ")."; }
     double asked = -1e9;
@@ -587,26 +751,28 @@ public class Helper : ToolForm {
 
     // ---- settings: one small text file next to the tool. Every mark is saved right away
     void Load2() {
-        loading = true; try { if (File.Exists(file)) foreach (var l in File.ReadAllLines(file)) { int v; if (l.StartsWith("key ")) { int i = Keys2.FindIndex(k => k.Name == l.Substring(4)); if (i >= 0) key.SelectedIndex = i; } else if (l.StartsWith("marks ")) { var n = l.Substring(6).Split(','); for (int i = 0; i < 4 && i < n.Length; i++) { int q = MarkKeys.FindIndex(k => k.Name == n[i]); if (q >= 0) { mark[i] = MarkKeys[q]; markBox[i].SelectedIndex = q; } } } else if (l.StartsWith("want ")) { var w = new Seen().Open; if (Seen.ReadOpen(l.Substring(5), w)) goal = w; } else if (l.StartsWith("always ")) { if (int.TryParse(l.Substring(7), out v) && v >= 0 && v < 4) same.SelectedIndex = v + 1; } else if (l.StartsWith("give ")) giveBox.SelectedIndex = GiveAt(l); else if (l.StartsWith("order ")) steps = OrderBox.Read(l, Normal) ?? steps; else if (l == "beeps off") sound = false; else if (l == "rolls loose") exact = false; else if (l.StartsWith("press ") && int.TryParse(l.Substring(6), out v) && Math.Abs(v) <= 250) habit.Add(v); else { var g = Seen.Parse(l); if (g != null && g.Any) games.Add(g); } } } catch { }
+        loading = true; try { if (File.Exists(file)) foreach (var l in File.ReadAllLines(file)) { int v; if (keys.Read(l) || OwnLine(l)) { } else if (l.StartsWith("want ")) { var w = new Seen().Open; if (Seen.ReadOpen(l.Substring(5), w)) goal = w; } else if (l.StartsWith("always ")) { if (int.TryParse(l.Substring(7), out v) && v >= 0 && v < 4) same.SelectedIndex = v + 1; } else if (l.StartsWith("give ")) giveBox.SelectedIndex = GiveAt(l); else if (l.StartsWith("order ")) steps = OrderBox.Read(l, Normal) ?? steps; else if (l == "beeps off") sound = false; else if (l == "rolls loose") exact = false; else if (l.StartsWith("press ") && int.TryParse(l.Substring(6), out v) && Math.Abs(v) <= 250) habit.Add(v); else { var g = Seen.Parse(l); if (g != null && g.Any) games.Add(g); } } } catch { }
         for (int i = 0; i < goal.Length; i++) if (i >= Core.Fixed || i == 6 || i == 7) goal[i] = Core.Items[i].Full;   // the shovels are no longer on the page
-        for (int i = 0; i < 4; i++) if (pick.After == 0 && pick.Vk != 0 && mark[i].Vk == pick.Vk) { mark[i] = MarkKeys[0]; markBox[i].SelectedIndex = 0; } loading = false;
+        Settle(); keys.Settle(); loading = false;
         // otherwise a marking key pressed on this window would change the list that was used last
-        foreach (var c in markBox.Concat(new[] { key, same, giveBox })) c.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } };
+        foreach (var c in new[] { same, giveBox }) c.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } };
     }
     void Save() {
-        if (loading) return; try { var l = new List<string> { "key " + pick.Name, "marks " + string.Join(",", mark.Select(k => k.Name).ToArray()), "want " + string.Concat(goal.Select(x => "" + x)), sound ? "beeps on" : "beeps off", exact ? "rolls fixed" : "rolls loose", "always " + always, OrderBox.Write(steps), "give " + give }; l.AddRange(habit.Select(x => "press " + x)); l.AddRange(games.Concat(now != null && Worth(now) ? new[] { now } : new Seen[0]).Select(x => x.ToString())); File.WriteAllLines(file + ".new", l.ToArray()); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch { lHint.Text = "Couldn't save. Put the tool in a folder it can write to, such as Documents."; }
+        if (loading) return; try { var l = new List<string>(keys.Lines) { "want " + string.Concat(goal.Select(x => "" + x)), sound ? "beeps on" : "beeps off", exact ? "rolls fixed" : "rolls loose", "always " + always, OrderBox.Write(steps), "give " + give }; l.AddRange(OwnLines); l.AddRange(habit.Select(x => "press " + x)); l.AddRange(games.Concat(now != null && Worth(now) ? new[] { now } : new Seen[0]).Select(x => x.ToString())); File.WriteAllLines(file + ".new", l.ToArray()); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch { lHint.Text = "Couldn't save. Put the tool in a folder it can write to, such as Documents."; }
     }
 
     // ---- catching the restart. It only asks Windows whether the key is down
-    static bool Down(int vk) { return vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; }
     void Watch() {
         bool was = true, esc = true; int count = -1; uint since = 0; KeyPick last = null; var held = new uint[4]; var down = new[] { true, true, true, true }; bool undone = false;   // count: presses since Esc, -1 = not in the pause menu
+        var own = new KeyPick[4];
         while (!stop) {
-            var k = pick; if (k != last) { last = k; was = true; count = -1; } bool d = Down(k.Vk), e = k.After > 0 && Down(27); uint t = timeGetTime(); if (e && !esc) { count = count >= 0 && unchecked(t - since) < 20000 ? -1 : 0; since = t; }
+            // a key that was just set doesn't count until it is pressed again
+            if (keys.Poll(Send)) { was = esc = undone = true; count = -1; for (int i = 0; i < 4; i++) down[i] = true; Thread.Sleep(1); continue; }
+            var k = pick; if (k != last) { last = k; was = true; count = -1; } bool d = KeySet.Down(k.Vk), e = k.After > 0 && KeySet.Down(27); uint t = timeGetTime(); if (e && !esc) { count = count >= 0 && unchecked(t - since) < 20000 ? -1 : 0; since = t; }
             if (d && !was) { var x = aim; bool hit = k.After == 0; if (!hit && x != null && Math.Abs(unchecked((int)(t - x.Press))) < 1000) { hit = true; count = -1; } else if (!hit && count >= 0) { if (unchecked(t - since) > 20000) count = -1; else if (++count == k.After) { hit = true; count = -1; } } if (hit) try { BeginInvoke((Action)(() => Pressed(t))); } catch { } }
             // the marking keys. Key 4 counts when it is let go, because holding it for half a second takes the last mark back
             for (int i = 0; i < 4; i++) {
-                bool h = Down(mark[i].Vk); int q = i; if (h && !down[i]) { held[i] = t; undone = false; if (i < 3) Send(() => Choose(q)); } else if (i == 3 && h && !undone && unchecked(t - held[3]) >= 500) { undone = true; Send(Undo); } else if (i == 3 && !h && down[3] && !undone) Send(() => Choose(3)); down[i] = h;
+                var y = mark[i]; if (y != own[i]) { own[i] = y; down[i] = true; if (i == 3) undone = true; } bool h = KeySet.Down(y.Vk); int q = i; if (keys.Three) { if (h && !down[i] && i < 3) Send(() => Walk(q)); down[i] = h; undone = true; continue; } if (h && !down[i]) { held[i] = t; undone = false; if (i < 3) Send(() => Choose(q)); } else if (i == 3 && h && !undone && unchecked(t - held[3]) >= 500) { undone = true; Send(Undo); } else if (i == 3 && !h && down[3] && !undone) Send(() => Choose(3)); down[i] = h;
             }
             was = d; esc = e; Thread.Sleep(1);
         }
@@ -626,18 +792,18 @@ public class Helper : ToolForm {
     // what to look at next: the early sighting that the tool knows least about tells it the most
     string Ask() {
         if (guess.SeedP > 0.85) return "That's enough to know the rest."; double best = 0.35; string name = ""; Action<double[], string> ask = (p, t) => { double h = p.Where(x => x > 0).Sum(x => -x * Math.Log(x, 2)); if (h > best + 0.02) { best = h; name = t; } };
-        if (now.Char < 0) return "Next: pick who you are."; if (now.Spawn < 0) return "Next: pick where you spawned."; if (!Marked(Gen3)) ask(new[] { guess.Item[Gen3][2], 1 - guess.Item[Gen3][2] }, "the shield part at Generator 3"); foreach (int i in new[] { 0, 11 }) if (Only(now.Open[i]) < 0) ask(guess.Item[i], Core.Items[i].Name); if (name == "") foreach (int i in new[] { 16, 1, 2, 17, 4, 5 }) if (Only(now.Open[i]) < 0) ask(guess.Item[i], Core.Items[i].Name); return name == "" ? "" : "Helps most next: " + name.Replace("First", "first").Replace(" record", " record") + ".";
+        if (now.Char < 0) return "Next: pick who you are."; if (groups.Count > 1 && PlaceOf(-2) < 0) return "Next: pick where you spawned."; if (PlaceOf(Gen3) < 0) ask(new[] { guess.Item[Gen3][2], 1 - guess.Item[Gen3][2] }, "the shield part at Generator 3"); foreach (int i in new[] { 0, 11 }) if (Only(now.Open[i]) < 0) ask(guess.Item[i], Core.Items[i].Name); if (name == "") foreach (int i in new[] { 16, 1, 2, 17, 4, 5 }) if (Only(now.Open[i]) < 0) ask(guess.Item[i], Core.Items[i].Name); return name == "" ? "" : "Helps most next: " + name.Replace("First", "first").Replace(" record", " record") + ".";
     }
     bool Wanted { get { return Enumerable.Range(0, Core.Fixed).Any(i => goal[i] != Core.Items[i].Full); } }
     // a blue button is your mark, a frame is what the tool expects
     void Pick4(Tog[] t, int mine, double[] p) { One(t, mine); int b = p == null || mine >= 0 ? -1 : Array.IndexOf(p, p.Max()); for (int i = 0; i < 4; i++) { t[i].Enabled = now != null; t[i].Frame(now != null && i == b && p[b] > 0.6); } }
-    public void ShowAll() {
-        tBack.Enabled = tClear.Enabled = now != null; Pick4(who, now == null ? -1 : now.Char, guess == null ? null : guess.Char); Pick4(begin, now == null ? -1 : now.Spawn, guess == null ? null : guess.Spawn);
+    public override void ShowAll() {
+        tBack.Enabled = tClear.Enabled = now != null; Pick4(who, now == null ? -1 : now.Char, guess == null ? null : guess.Char); Pick4(begin, now == null ? -1 : GroupOf(now.Spawn), guess == null || groups.Count < 2 ? null : Enumerable.Range(0, 4).Select(g => GroupP(g, i => guess.Spawn[i])).ToArray());
         foreach (var s in spots) { int full = Core.Items[s.Id].Full, o = wantPage ? goal[s.Id] : now == null ? full : now.Open[s.Id]; s.Want = wantPage; s.Off = wantPage && s.Id >= Core.Fixed; s.Mark = o == full ? 0 : wantPage ? ((o & Bits(s)) == Bits(s) ? 1 : 0) : s.Id == Gen3 ? (o == 4 ? (s.V == 2 ? 1 : -1) : (o & 4) == 0 ? (s.V == 3 ? 1 : -1) : 0) : Only(o) == s.V ? 1 : Only(o) >= 0 ? -1 : (o >> s.V & 1) == 1 ? 0 : -1; s.Known = guess != null && now != null; s.P = !s.Known ? 0 : s.V == 3 ? 1 - guess.Item[s.Id][2] : guess.Item[s.Id][s.V]; s.Pick = s.Known && hit && (s.Id == Gen3 ? s.P > 0.5 : s.P == guess.Item[s.Id].Max()); s.Invalidate(); }
         for (int r = 0; r < 2; r++) for (int v = 0; v < 3; v++) { var s = sky[r, v]; int o = now == null ? -1 : now.Sky[r]; s.Mark = o < 0 ? 0 : o == v ? 1 : -1; s.Known = guess != null && now != null; s.P = s.Known ? guess.Sky[r][v] : 0; s.Pick = s.Known && hit && s.P > 0.5; s.Invalidate(); }
-        lRestart.ForeColor = pick.Vk == 0 ? orange : Pal.Tx; lRestart.Text = pick.Vk == 0 ? "Pick your restart key" : now == null ? "Waiting for a restart" : restarts == 0 ? "Restart caught" : "Restart " + restarts + " caught";
-        if (now == null || lHint.Text == "") lHint.Text = pick.Vk == 0 ? "The key you bound to fast_restart, or one of the Menu choices if you restart from the pause menu." : now == null ? (pick.After == 0 ? "Load Origins solo, then restart it with " + pick.Name + "." : "Load Origins solo, press Esc and restart. The " + pick.Name.Substring(6).Split(' ')[0] + (pick.Vk == 1 ? " left click" : pick.Vk == 13 ? " Enter" : " Space") + " after Esc has to be the one that confirms it.") : "Mark what you find. Marks save by themselves.";
-        tExact.Set(exact); tExact.Text = exact ? "Seed rolls: on" : "Seed rolls: off"; ShowKeys();
+        lRestart.ForeColor = pick.Vk == 0 ? orange : Pal.Tx; lRestart.Text = pick.Vk == 0 ? "Set your restart key" : now == null ? "Waiting for a restart" : restarts == 0 ? "Restart caught" : "Restart " + restarts + " caught";
+        if (now == null || lHint.Text == "") lHint.Text = pick.Vk == 0 ? "Click the button above, then press the key you bound to fast_restart. Pause menu instead? Right-click the button." : now == null ? (pick.After == 0 ? "Load Origins solo, then restart it with " + pick.Shown + "." : "Load Origins solo, press Esc and restart. The " + pick.Shown.Substring(6).Split(' ')[0] + (pick.Vk == 1 ? " left click" : pick.Vk == 13 ? " Enter" : " Space") + " after Esc has to be the one that confirms it.") : "Mark what you find. Marks save by themselves.";
+        tExact.Set(exact); tExact.Text = exact ? "Seed rolls: on" : "Seed rolls: off"; ShowKeys(); keys.Show(); if (keys.Say != "") lHint.Text = keys.Say;
         // the verdict
         int n = now == null ? 0 : now.Marked; Color c = Pal.Btn; string t = "Restart to begin"; if (now != null) { t = nothingFits ? "Something doesn't fit" : guess == null ? "Working it out" : Wanted ? (guess.Meets > 0.85 ? "Keep it: " : guess.Meets < 0.15 ? "Restart: " : "Not sure: ") + Pc(guess.Meets) : hit || guess.SeedP > 0.85 ? "Seed found" : n == 0 ? "Mark what you find" : "Narrowing it down"; if (nothingFits) c = Pal.Bad; else if (guess != null && Wanted) c = guess.Meets > 0.85 ? Pal.Good : guess.Meets < 0.15 ? Pal.Bad : Pal.Btn; else if (guess != null && (hit || guess.SeedP > 0.85)) c = Pal.Good; }
         lVerdict.BackColor = c; lVerdict.Text = t; lSeed.Text = now == null ? "" : nothingFits ? exact ? "No seed gives all of this. Check your marks. If they are right, try Seed rolls off." : "No seed gives all of this. Check your marks, or press Clear marks." : guess == null ? "" : (Wanted ? "Chance that this run has all you want.\n" : "") + (hit ? (wider ? "Nearest match: " : "Only match in range: ") + guess.Seed + " (" + unchecked((int)(guess.Seed - now.Press)) + " ms)." + (ruled != 0 ? "\n" + ruled + " is ruled out." : "") + (Odd ? "\nA longer delay than usual. More marks will confirm it." : Next() >= 0 ? "\nNot all 5 key marks are in, so it can still be wrong." : "\nIf something is elsewhere, mark it.") : "Best seed " + guess.Seed + ", " + Pc(guess.SeedP) + " sure.") + (hit ? "" : guess.SeedP < 0.85 && guess.Seeds > 1 ? "\n" + (guess.Seeds >= 200 ? "Hundreds of" : "" + guess.Seeds) + " seeds are still possible." : "") + (wider && !hit ? (ruled != 0 ? "\n" + ruled + " ruled out: went wider." : "\nNo match from " + Span(model) + ": went wider.") : "");
@@ -693,7 +859,7 @@ public class Helper : ToolForm {
 // Tier 0: checked against real loads. 1: read from the game's scripts, picked while the map loads. 2: from the scripts only, picked after you spawn. Tier 2 marks never rule out a seed
 // XY: where each spot is. At: one place, when the choice is what stands there
 public class MapItem { public string Name, Short; public int N, Tier; public string[] Spots; public int[] XY, At, Order; public float[][][] Art; public int Full { get { return (1 << N) - 1; } } public int Spot(int place) { return Order == null ? place : Order[place]; } public int Place(int spot) { return Order == null ? spot : Array.IndexOf(Order, spot); } }   // Order: the spots in the order they are shown, if that is not the order of the game
-public class MapPick { public uint Seed; public int[] V, Num, Route, Extra, Signs; }   // Signs: the symbols of D.SignSpots. Num: rounds and the like. Extra: numbers of dots for the map
+public class MapPick { public uint Seed; public int[] V, Num, Route, Extra, Signs; public int Tram, Tram2; }   // Signs: the symbols of D.SignSpots. Num: rounds and the like. Extra: numbers of dots for the map
 public class MapRun {
     public uint Press; public int[] Open; public readonly MapDef D; public MapRun(MapDef d, uint press) { D = d; Press = press; Open = d.Items.Select(x => x.Full).ToArray(); }
     public bool Any { get { return Enumerable.Range(0, Open.Length).Any(i => Open[i] != D.Items[i].Full); } }
@@ -706,15 +872,16 @@ public class MapRun {
     public int Marks(int lo, int hi) { return Enumerable.Range(0, Open.Length).Count(i => D.Items[i].Tier >= lo && D.Items[i].Tier <= hi && Open[i] != D.Items[i].Full); }
 }
 // the game's own random generator, one roll at a time. Last: a pick from a list with array::random. The game counts its list from the end there (seen in 6 marked games)
-public class Dice { uint s; public Dice(uint seed) { s = seed; } public int Raw() { unchecked { s = s * 214013u + 2531011u; } return (int)(s >> 17); } public int Of(int n) { return Raw() * n >> 15; } public int Last(int n) { return n - 1 - Of(n); } public void Skip(int n) { while (n-- > 0) Raw(); } public int[] Mix(int n) { var l = Enumerable.Range(0, n).ToArray(); for (int i = 0; i < n; i++) { int j = Of(n), t = l[i]; l[i] = l[j]; l[j] = t; } return l; } }
+public class Dice { uint s; public uint Now { get { return s; } } public Dice(uint seed) { s = seed; } public int Raw() { unchecked { s = s * 214013u + 2531011u; } return (int)(s >> 17); } public int Of(int n) { return Raw() * n >> 15; } public int Last(int n) { return n - 1 - Of(n); } public void Skip(int n) { while (n-- > 0) Raw(); } public int[] Mix(int n) { var l = Enumerable.Range(0, n).ToArray(); for (int i = 0; i < n; i++) { int j = Of(n), t = l[i]; l[i] = l[j]; l[j] = t; } return l; } }
 // One map. Item 0 is always the character and item 1 the spawn spot
 public abstract class MapDef {
-    public const int Who = 0, Begin = 1; protected static MapItem It(int tier, string name, string brief, int[] xy, params string[] spots) { return new MapItem { Name = name, Short = brief, Tier = tier, N = spots.Length, Spots = spots, XY = xy }; }
+    public const int Who = 0, Begin = 1; protected static MapItem It(int tier, string name, string brief, int[] xy, params string[] spots) { return new MapItem { Name = name, Short = brief, Tier = tier, N = spots.Length, Spots = (string[])spots.Clone(), XY = xy }; }
     public string Name, SpawnLabel, Empty; public MapItem[] Items; public int[] Steps; public string[] StepNames; public int[][] Rows; public int Enough = 5;   // Rows: the items in the middle, first the ones that find the seed, then the unchecked ones
-    public float[] View; public object[][] Labels; public int[] ExtraXY; public string ExtraShort;   // View: middle x and y, width and height of the map in game units
-    public int Codes = -1; public string[] CodeNames; public string[] Odds; public int[] OddsNum; public int[][] OddsRounds; public int[] Tall; public int Foot; public string ComboRound = "Spiders", ComboTitle = "Possible challenges", Tell = "mark one of your challenges"; public int[] Show = new int[0]; public string[] Heads, ComboNames; public int[] Combo; public int Mid = 650, ArtRow = -1; public bool Narrow; public string SignHead, SignName; public string[] SignSpots; public float[][][] SignArt;   // SignSpots: places that each show one of the drawings, filled in once the seed is known.  Odds: this map only shows the top list, and on the right the odds of these rounds and of every code. Heads: a title for each list in Rows. Mid: how wide the middle is. Tall: how high the rows of each list are, if the page is full. Foot: room for text under the odds. Show: items with their odds at the top right. Tell: what settles it Narrow: marks on things picked after you spawn choose between the seeds that fit, or point to a longer delay, but never rule out all of them
+    public List<SpawnGroup> Groups; public float[] View; public object[][] Labels; public int[] ExtraXY; public string ExtraShort;   // Groups: the spawn groups it starts with, null = every spot on its own. View: middle x and y, width and height of the map in game units
+    public int Gone = -1, Instead; public int[] Trio; public int Codes = -1; public string[] CodeNames; public string[] Odds; public int[] OddsNum; public int[][] OddsRounds; public int[] Tall; public int Foot; public string ComboRound = "Spiders", ComboTitle = "Possible challenges", Tell = "mark one of your challenges"; public int[] Show = new int[0]; public string[] Heads, ComboNames; public int[] Combo; public int Mid = 650, ArtRow = -1; public bool Narrow; public string SignHead, SignName; public string[] SignSpots; public float[][][] SignArt;   // SignSpots: places that each show one of the drawings, filled in once the seed is known.  Odds: this map only shows the top list, and on the right the odds of these rounds and of every code. Heads: a title for each list in Rows. Mid: how wide the middle is. Tall: how high the rows of each list are, if the page is full. Foot: room for text under the odds. Show: items with their odds at the top right. Tell: what settles it Narrow: marks on things picked after you spawn choose between the seeds that fit, or point to a longer delay, but never rule out all of them
+    // Trio: three items that share the same three options, so two of them give the third.  Gone: a step from an earlier version. Instead: the one that took its place
     public abstract MapPick Eval(uint seed); public string Tag = "run"; int saved; public int Saved { get { return saved > 0 ? saved : Items.Length; } set { saved = value; } }   // Saved: the fewest marks a saved game can have, for games from before a mark was added
-    public virtual bool Older(string tag, int[] v) { return false; } public abstract string Rounds(MapResult r); public abstract string More(MapResult r);
+    public virtual string Note(MapPick p) { return ""; } public virtual bool Older(string tag, int[] v) { return false; } public abstract string Rounds(MapResult r); public abstract string More(MapResult r);
     protected static string Likely(MapResult r, int num) { var g = r.L.GroupBy(x => x.Key.Num[num]).OrderByDescending(x => x.Sum(y => y.Value)).First(); return "round " + g.Key + " (" + Helper.Pc(g.Sum(y => y.Value)) + ")"; }
 
     // Some scripts roll again and again and let the roll decide how long they wait. This keeps them in the order the game wakes them: earliest first, and on the same frame the one that went to sleep last (seen in 6 marked games)
@@ -728,8 +895,10 @@ public abstract class MapDef {
     public class Model { public double Delay = 35, Spread = 25; public int Games, Give; double By { get { return Give > 0 ? Give : Spread; } } public int Lo { get { return Math.Max(0, (int)Math.Round(Delay - By)); } } public int Hi { get { return (int)Math.Round(Delay + By); } } }   // Give: your own give or take, 0 = auto
     // A restart can take longer than usual. The longest one seen in a marked game took 171 ms, so nothing past 175 is tried
     public const int Longest = 175, Widest = 25; const int Far = Longest + 1; static readonly double[] Sds = { 5, 8, 11, 15, 20, 25, 35 }, SdPrior = { 0.02, 0.03, 0.05, 0.1, 0.2, 0.25, 0.35 };
-    readonly Dictionary<uint, MapPick> seen = new Dictionary<uint, MapPick>(); MapPick Get(uint s) { MapPick p; if (!seen.TryGetValue(s, out p)) { if (seen.Count > 100000) seen.Clear(); seen[s] = p = Eval(s); } return p; }
-    public Model Learn(IList<MapRun> all) {
+    readonly Dictionary<uint, MapPick> seen = new Dictionary<uint, MapPick>(); protected MapPick Get(uint s) { MapPick p; if (!seen.TryGetValue(s, out p)) { if (seen.Count > 100000) seen.Clear(); seen[s] = p = Eval(s); } return p; }
+    protected void Renew() { seen.Clear(); } protected virtual void Study(IList<MapRun> all, Model m) { }   // Study: what else the marked games settle
+    public Model Learn(IList<MapRun> all) { foreach (var t in Items) if (t.Tier == 1 && Gone >= 0 && t == Items[Instead]) t.Tier = 2; var m = Learn0(all); Study(all, m); return m; }
+    Model Learn0(IList<MapRun> all) {
         var games = all.Where(g => g.Marks(0, 1) >= 2).ToList(); games = games.Skip(games.Count - 20).ToList(); var m = new Model { Games = games.Count }; if (games.Count == 0) return m;
         var log = new double[Sds.Length, Far]; for (int k = 0; k < Sds.Length; k++) for (int i = 0; i < Far; i++) { double z = (i - 35) / 6.0; log[k, i] = Math.Log(SdPrior[k] * (0.97 * Math.Exp(-z * z / 2) / 15 + 0.03 * Math.Exp(-i / 800.0) / 800)); }
         foreach (var g in games) {
@@ -752,17 +921,17 @@ public class MapResult { public List<KeyValuePair<MapPick, double>> L = new List
 // ==== Shadows of Evil ====
 public class SoeDef : MapDef {
     static readonly string[] Nine = Enumerable.Range(1, 9).Select(i => "" + i).ToArray(), Perk = { "Juggernog", "Speed Cola", "Double Tap" };
-    const int Drop = 2, Box = 3, Perks = 4, Code = 7, Door = 10, Fuse = 13, Spray = 16, PodsAt = 14;
+    const int Drop = 2, Tram = 20, Box = 3, Perks = 4, Code = 7, Door = 10, Fuse = 13, Spray = 16, PodsAt = 14;
     public SoeDef() {
-        Name = "Shadows of Evil"; SpawnLabel = "Spawn side, facing the Junction door (750)"; Tag = "run2"; Codes = Code; CodeNames = new[] { "Canals sign", "Footlight sign", "Waterfront sign" }; Odds = new[] { "First Parasites", "First Meatballs" }; OddsNum = new[] { 1, 0 }; OddsRounds = new[] { new[] { 5, 6 }, new[] { 9, 10 } };
-        Steps = new[] { Who, Begin, Perks, Perks + 1, Box, Drop }; StepNames = new[] { "who you are", "left or right, facing the door", "the Waterfront perk", "the Footlight perk", "first box", "the power-up in spawn" };
-        Rows = new[] { new[] { Perks, Perks + 1, Perks + 2, Box, Drop }, new int[0] }; View = new[] { 3750f, -5350f, 7000f, 8700f }; ExtraXY = PodXY; ExtraShort = "Pod";
+        Name = "Shadows of Evil"; SpawnLabel = "Spawn, facing the Junction door"; Tag = "run4"; Groups = new List<SpawnGroup> { new SpawnGroup { Set = 6, Name = "Left" }, new SpawnGroup { Set = 9, Name = "Right" } }; Codes = Code; CodeNames = new[] { "Canals sign", "Footlight sign", "Waterfront sign" }; Odds = new[] { "First Parasites", "First Meatballs" }; OddsNum = new[] { 1, 0 }; OddsRounds = new[] { new[] { 5, 6 }, new[] { 9, 10 } };
+        Saved = 20; Gone = Drop; Instead = Tram; Trio = new[] { Perks, Perks + 1, Perks + 2 }; Steps = new[] { Who, Begin, Perks, Perks + 1, Perks + 2, Box, Tram }; StepNames = new[] { "who you are", "where you spawned", "the Waterfront perk", "the Footlight perk", "the Canals perk", "first box", "where the tram starts" };
+        Rows = new[] { new[] { Perks, Perks + 1, Perks + 2, Box, Tram }, new int[0] }; View = new[] { 3750f, -5350f, 7000f, 8700f }; ExtraXY = PodXY; ExtraShort = "Pod";
         Labels = new[] { new object[] { "Spawn", 350f, -5900f }, new object[] { "Junction", 3500f, -5650f }, new object[] { "Canals", 2600f, -1500f }, new object[] { "Footlight", 5900f, -4500f }, new object[] { "Waterfront", 3700f, -8300f } };
         Empty = "Perk machines: look at the broken bottle at each district's entrance. Red is Juggernog, green Speed Cola, orange Double Tap.";
         // The spots are in the game's own order. Don't change it
         Items = new[] {
             It(0, "Character", "", null, "Floyd Campbell", "Jack Vincent", "Jessica Rose", "Nero Blackstone"),
-            It(0, "Spawn", "", null, "Left", "Right"),
+            It(0, "Spawn", "", null, "Front right", "Front left", "Back left", "Back right"),
             It(1, "Spawn power-up", "Power-up", null, "Double Points", "Insta-Kill", "Max Ammo"),
             It(0, "First box", "Box", new[] { 2467, -7814, 4311, -3950, 926, -2958 }, "Waterfront, down the middle stairs", "Footlight, next to the perk machine", "Canals, opposite the rift door"),
             It(0, "Waterfront perk", "", null, Perk), It(0, "Footlight perk", "", null, Perk), It(0, "Canals perk", "", null, Perk),   // the three places in the order of PerkXY
@@ -777,17 +946,31 @@ public class SoeDef : MapDef {
             It(2, "Sprayer, Junction", "Sprayer", new[] { 3113, -5302, 2847, -4532, 3369, -4886 }, "Crate in the middle, by the KRM-262", "Chair left of Stamin-Up", "Box left of the Footlight door"),
             It(2, "Sprayer, Canals", "Sprayer", new[] { 2479, -4252, 1850, -4731, 721, -3213 }, "Box by the beast chalice", "Fruit stand left of the entrance", "Box right of the GobbleGums"),
             It(2, "Sprayer, Waterfront", "Sprayer", new[] { 2798, -6652, 2406, -6542, 2751, -7375 }, "Rubble left of the entrance", "Top of the powered stairs", "Box left of the GobbleGums"),
+            It(2, "Tram start", "", null, "Waterfront", "Footlight", "Canals"),
         };
         Items[Perks].At = new[] { 2827, -6953 }; Items[Perks + 1].At = new[] { 4672, -4175 }; Items[Perks + 2].At = new[] { 957, -3728 };
     }
-    // the first version listed the places under each perk ("game" lines), and until "run2" the spawn had four spots
+    // the first version listed the places under each perk ("game" lines), and "run2" had left and right for the spawn. In "run3" the tram mark was its destination, so it is left out
     public override bool Older(string tag, int[] v) {
-        if (tag != "game" && tag != "run") return false; if (v[Begin] < 1 || v[Begin] > 15) return false; v[Begin] = ((v[Begin] & 6) != 0 ? 1 : 0) | ((v[Begin] & 9) != 0 ? 2 : 0); if (tag == "run") return true; var was = (int[])v.Clone();
+        if (tag == "run3") { v[Tram] = 7; return true; } if (tag == "run2") { if (v[Begin] < 1 || v[Begin] > 3) { if (v[Begin] != 15) return false; } else v[Begin] = v[Begin] == 1 ? 6 : v[Begin] == 2 ? 9 : 15; return true; } if (tag != "game" && tag != "run") return false; if (v[Begin] < 1 || v[Begin] > 15) return false; if (tag == "run") return true; var was = (int[])v.Clone();
         for (int at = 0; at < 3; at++) { int m = 0; for (int k = 0; k < 3; k++) m |= (was[Perks + k] >> at & 1) << k; for (int k = 0; k < 3; k++) if (was[Perks + k] == 1 << at) m = 1 << k; v[Perks + at] = m == 0 ? 7 : m; } return true;
     }
     public override string Rounds(MapResult r) { return "Parasites: " + Likely(r, 1) + "\nMeatballs: " + Likely(r, 0); }
     public override string More(MapResult r) {
         var p = r.L[0].Key; return "Sword code, " + (r.Hit ? "in the order Canals, Footlight, Waterfront" : Helper.Pc(r.L[0].Value) + " sure") + ":\n      " + (p.V[7] + 1) + "  -  " + (p.V[8] + 1) + "  -  " + (p.V[9] + 1) + "\nCount the 9 symbols around the sword wall from bottom left, over the top, to bottom right.\n\nThe box goes from " + string.Join(", then ", p.Route.Take(3).Select(i => BoxNames[i]).ToArray()) + ".\n\nNot checked yet: pods at the orange dots, and everything in the lower list.";
+    }
+    // The tram: the game shuffles its three stations, starts it at the first one, then flips a coin for the way it goes. It leaves by itself when the Junction door opens. The other ways to read it, a different order
+    // of the stations or the roll that the scripts show, stay in as a check: a marked tram only rules seeds out while your own marked games clearly agree with one of them
+    static readonly int[][] Ways = { new[] { 2, 1, 0 }, new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 } }; static readonly double[] WayPrior = { 0.5, 0.002, 0.002, 0.002, 0.002, 0.002 }; int way0;   // stations: Waterfront, Footlight, Canals. The first way is the map file's order read from the end, as the game does with every list: right in 10 of 11 marked games
+    static int To(int way, MapPick p) { return Ways[way % 6][way < 6 ? p.Tram : p.Tram2]; }
+    public override string Note(MapPick p) { return Items[Tram].Tier == 2 ? "\nThe tram should start at " + Items[Tram].Spots[p.V[Tram]] + (tested == 0 ? ". Not checked yet" : ". Not sure yet: this fits " + fits + " of your " + tested + (tested == 1 ? " marked game" : " marked games")) + "." : ""; } int tested, fits;
+    protected override void Study(IList<MapRun> all, Model m) {
+        var log = Enumerable.Range(0, 13).Select(w => Math.Log(w == 12 ? 0.5 : WayPrior[w % 6] * (w < 6 ? 1 : 0.004))).ToArray(); int games = 0; var fit = new int[13];   // the last one: none of them, the tram can't be told from the seed
+        foreach (var g in all.Where(x => x.Open[Tram] != 7 && x.Marks(0, 1) >= 4)) {
+            var hit = new double[13]; double sum = 0; for (int d = 0; d <= Longest; d++) { var p = Get(unchecked(g.Press + (uint)d)); if (!g.Fits(p, 1)) continue; double z = (d - m.Delay) / Math.Max(3, m.Spread), by = Math.Exp(-z * z / 2) + 0.002; sum += by; for (int w = 0; w < 12; w++) if ((g.Open[Tram] >> To(w, p) & 1) == 1) hit[w] += by; }
+            if (sum == 0) continue; games++; for (int w = 0; w < 12; w++) if (hit[w] > sum / 2) fit[w]++; for (int w = 0; w < 13; w++) log[w] += Math.Log(w == 12 ? Enumerable.Range(0, 3).Count(i => (g.Open[Tram] >> i & 1) == 1) / 3.0 : 0.05 + 0.9 * hit[w] / sum);
+        }
+        double top = log.Max(), all1 = log.Sum(x => Math.Exp(x - top)); int best = Array.IndexOf(log, top); bool sure = best < 12 && games >= 4 && 1 / all1 > 0.97; if (best == 12) best = 0; tested = games; fits = fit[best]; if (best != way0) { way0 = best; Renew(); } Items[Tram].Tier = sure ? 1 : 2;
     }
     // the pods in the map file's order, and which ones share a zone
     static readonly int[] PodXY = { 3036, -5762, 2702, -5848, 2174, -4783, 1980, -3502, 2118, -4157, 1959, -7539, 4735, -3920, 2752, -7541, 2968, -8586, 6394, -3828, 1887, -1942, 895, -3048, 990, -8996, 1950, -5452 }; static readonly int[] PodZone = { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
@@ -811,12 +994,12 @@ public class SoeDef : MapDef {
         d.Skip(31); p.Num[0] = 9 + d.Of(2); p.Num[1] = 5 + d.Of(2); d.Skip(1); v[Drop] = d.Last(3); var c = new Clocks(d, Clocks.PowerUp, Clocks.Zone, Clocks.Kiosk);
         c.Roll(0, Joined); var code = ThreeOf(d); for (int i = 0; i < 3; i++) v[Code + i] = code[i]; d.Skip(8);
         for (int f = Joined; f < Round; f++) {
+            if (f == Spawned) { var ask = new Dice(d.Now); ask.Skip(20); p.Tram2 = ask.Mix(3)[0]; d.Skip(28); p.Tram = d.Mix(3)[0]; d.Skip(1); v[Tram] = To(way0, p); }   // the shield refills and the tram, before the clocks of that frame. The scripts show 20 rolls ahead of the tram, 11 marked games show 28
             c.Run(f); if (f == Joined) {
-                d.Skip(2); int spot = d.Mix(4)[0]; v[Begin] = spot == 1 || spot == 2 ? 0 : 1; d.Skip(1); v[Who] = d.Mix(4)[0]; d.Skip(5); c.Roll(1, f);   // the start spots in the map file: front right, front left, back left, back right
+                d.Skip(2); int spot = d.Mix(4)[0]; v[Begin] = spot; d.Skip(1); v[Who] = d.Mix(4)[0]; d.Skip(5); c.Roll(1, f);   // the start spots in the map file: front right, front left, back left, back right
                 var way = d.Mix(7).ToList(); int at = way.FindIndex(x => x == 0 || x == 1 || x == 6); v[Box] = way[at] == 0 ? 0 : way[at] == 1 ? 1 : 2; p.Route = way.Skip(at).ToArray();
             }
             if (f == Ready) { d.Skip(8); c.Roll(2, f); }
-            if (f == Spawned) d.Skip(24);   // the shield refills and the train
         }
         // the round starts: the pod sprayers, then the pods. The game lays out its craftables two per 0.1 s, so the fuses and the shield come 6 frames later. From here one more roll every frame
         c.Run(Round); var taken = new bool[4]; foreach (int i in d.Mix(12)) { var s = SprayIx[i]; if (!taken[s[0]]) { taken[s[0]] = true; v[Spray + s[0]] = s[1]; } }
@@ -1002,7 +1185,7 @@ public class GenesisDef : MapDef {
     public GenesisDef() {
         Name = "Revelations"; SpawnLabel = "Spawn spot"; Enough = 5; Saved = 6;
         // the order you walk
-        Steps = new[] { Begin, Who, Box, Clamp, Gem }; StepNames = new[] { "your spawn spot", "who you are", "first box", "where the dragon's jaw is", "where the Keeper gem is" };
+        Steps = new[] { Begin, Who, Box, Clamp, Gem, Totem + 1 }; StepNames = new[] { "your spawn spot", "who you are", "first box", "where the dragon's jaw is", "where the Keeper gem is", "where the Keeper head is" };
         Rows = new[] { new[] { Box, Clamp, Gem, Totem + 1 }, new[] { Totem, Rune + 3 }, new[] { Rune, Rune + 1, Rune + 2 } };
         Heads = new[] { "MARK THESE, AFTER YOUR SPAWN SPOT AND CHARACTER", "WHAT YOU ARE LOOKING FOR", "MORE THE SEED DECIDES" }; Mid = 590;
         Show = new[] { Totem, Rune + 3 }; Odds = new[] { "First chaos round" }; OddsNum = new[] { 0 }; OddsRounds = new[] { new[] { 5, 6 } }; Combo = new[] { Totem, Rune + 3 }; ComboNames = new[] { "Keeper flag", "Shadow rune" }; ComboTitle = "Together"; ComboRound = "Chaos"; Tell = "mark the next thing you find"; View = new[] { 0f, 0f, 14000f, 18000f };
@@ -1111,68 +1294,75 @@ public class OddsView : Panel, IDrawn { new int Width { get { return (int)Math.R
     }
 }
 public class MapForm : ToolForm {
-    [DllImport("winmm.dll")] static extern uint timeGetTime(); [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p); [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    [DllImport("winmm.dll")] static extern uint timeGetTime(); [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p); 
     static readonly Color orange = Color.FromArgb(240, 160, 70); public static int Only(int open) { for (int i = 0; i < 9; i++) if (open == 1 << i) return i; return -1; }
     readonly MapDef D;
-    readonly string file, other; volatile KeyPick pick = Helper.Keys2[0]; readonly KeyPick[] mark = new[] { "F2", "F3", "F4", "F5" }.Select(n => Helper.MarkKeys.Find(k => k.Name == n)).ToArray(); readonly ComboBox[] markBox = new ComboBox[4]; readonly List<int> done = new List<int>(), skipped = new List<int>();
+    readonly string file, other; KeyPick[] mark { get { return keys.Mark; } } KeyPick pick { get { return keys.Restart; } } 
     volatile bool stop; bool loading, started; int restarts, workNo; List<MapRun> games = new List<MapRun>(); MapRun now; MapDef.Model model = new MapDef.Model(); MapResult res; readonly object gate = new object();
-    ComboBox key; Label lRestart, lHint, lVerdict, lSeed, lLearn, lRounds, lMore; Tog tBack, tClear, tForget, top; MapView map; OddsView odds; readonly List<Spot> spots = new List<Spot>(); Spot[] signs; double asked = -1e9;
+    Label lRestart, lHint, lVerdict, lSeed, lLearn, lRounds, lMore; Tog tBack, tClear, tForget, top; MapView map; OddsView odds; readonly List<Spot> spots = new List<Spot>(); Spot[] signs; double asked = -1e9;
     Label L(Control p, string t, int x, int y, int w, int h, float sz, Color c, bool bold = false) { var l = new Label { Text = t, ForeColor = c, Font = new Font("Segoe UI", sz, bold ? FontStyle.Bold : FontStyle.Regular), AutoSize = false, UseMnemonic = false }; l.SetBounds(x, y, w, h); p.Controls.Add(l); return l; }
     Tog T(Control p, string t, int x, int y, int w, int h, Action a) { var b = new Tog(t, x, y, w, h); b.Click += delegate { a(); }; p.Controls.Add(b); return b; }
     Panel Card(int x, int w, string t, int head) { var p = new Panel { BackColor = Pal.Card }; p.SetBounds(x, 12, w, 676); Controls.Add(p); L(p, t, 14, 10, head, 24, 11.5f, Pal.Tx, true); return p; }
     void Mark(Control p, int id, int v, int x, int y, int w, int h) { var s = new Spot { Id = id, V = v, Text = D.Items[id].Spots[v] }; s.SetBounds(x, y, w, h); if (w < 40) s.Bare = true; s.Soft = D.Items[id].Tier == 2; s.Slim = D.Items[id].N > 4; if (s.Slim && w >= 40) s.Wrap = true; if (D.Items[id].Art != null) s.Art = D.Items[id].Art[v]; p.Controls.Add(s); spots.Add(s); s.MouseDown += (o, e) => Click2(s, e.Button == MouseButtons.Right); }
     public MapForm(MapDef def, string data, string originsData) {
         D = def; steps = D.Steps; file = data; other = originsData; BackColor = Pal.Bg; ForeColor = Pal.Tx; Font = new Font("Segoe UI", 9f); AutoScaleMode = AutoScaleMode.None; Text = "BO3 RNG Tool - " + D.Name; ClientSize = new Size(1296, 746); Helper.KeepClock(); timeBeginPeriod(1);
-        var a = Card(12, 266, "1.  Restart", 120); L(a, "Restart key", 14, 46, 76, 20, 9, Pal.Dim); key = Drop(Helper.Keys2, 92, 42, 160, 9); a.Controls.Add(key); key.SelectedIndex = 0; key.SelectedIndexChanged += delegate { pick = Helper.Keys2[key.SelectedIndex]; for (int i = 0; i < 4; i++) if (!loading && pick.After == 0 && pick.Vk != 0 && mark[i].Vk == pick.Vk) SetMark(i, Helper.MarkKeys[0]); Save(); ShowAll(); };
+        var a = Card(12, 266, "1.  Restart", 120); L(a, "Restart key", 14, 46, 76, 20, 9, Pal.Dim); keys = new KeySet(this, a, Save, ShowAll);
         lRestart = L(a, "", 14, 76, 240, 24, 11, Pal.Tx, true); lHint = L(a, "", 14, 100, 240, 50, 8.5f, Pal.Dim); tBack = T(a, "Not a restart", 14, 152, 117, 24, Back); tClear = T(a, "Clear marks", 135, 152, 117, 24, delegate { if (now == null) return; now = Start(now.Press); Fresh(); Changed(); });
         int up = D.Steps[0] == MapDef.Begin ? 80 : 0;   // the spawn spots go on top if they are marked first
-        L(a, "Who are you?", 14, 182 + up, 110, 18, 9, Pal.Dim); same = Helper.SameBox(a, D.Items[MapDef.Who].Spots); same.Top += up; same.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } }; same.SelectedIndexChanged += delegate { always = same.SelectedIndex - 1; if (loading) return; if (now != null && always >= 0 && now.Open[MapDef.Who] == 15) now.Open[MapDef.Who] = 1 << always; Changed(); }; L(a, D.SpawnLabel, 14, 262 - up, 240, 18, 8.5f, Pal.Dim); for (int i = 0; i < 4; i++) { Mark(a, MapDef.Who, i, 14 + 121 * (i % 2), 200 + up + 30 * (i / 2), 117, 27); if (i < D.Items[MapDef.Begin].N) Mark(a, MapDef.Begin, i, 14 + 121 * (i % 2), 280 - up + 30 * (i / 2), 117, D.Items[MapDef.Begin].N > 2 ? 27 : 40); }
+        var one = L(a, "Who are you?", 14, 182 + up, 110, 18, 9, Pal.Dim); same = Helper.SameBox(a, D.Items[MapDef.Who].Spots); same.Top += up; same.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } }; same.SelectedIndexChanged += delegate { always = same.SelectedIndex - 1; if (loading) return; if (now != null && always >= 0 && now.Open[MapDef.Who] == 15) now.Open[MapDef.Who] = 1 << always; Changed(); }; var two = L(a, D.SpawnLabel, 14, 262 - up, 240, 18, 8.5f, Pal.Dim); for (int i = 0; i < 4; i++) { Mark(a, MapDef.Who, i, 14 + 121 * (i % 2), 200 + up + 30 * (i / 2), 117, 27); if (i < D.Items[MapDef.Begin].N) Mark(a, MapDef.Begin, i, 14 + 121 * (i % 2), 280 - up + 30 * (i / 2), 117, 27); }
+        Take(0, MapDef.Who, 182 + up, 80, new Control[] { one, same }.Concat(spots.Where(s => s.Id == MapDef.Who)).ToArray()); Take(0, MapDef.Begin, 262 - up, 80, new Control[] { two }.Concat(spots.Where(s => s.Id == MapDef.Begin)).ToArray());
         lVerdict = L(a, "", 14, 350, 238, 42, 13, Pal.Tx, true); lVerdict.TextAlign = ContentAlignment.MiddleCenter; lSeed = L(a, "", 14, 397, 238, 96, 8.5f, Pal.Dim); L(a, "Restart delay", 14, 498, 96, 20, 9.5f, Pal.Tx, true); L(a, "Give or take", 111, 499, 74, 18, 8.75f, Pal.Dim); giveBox = Helper.GiveBox(a, 494); giveBox.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } }; giveBox.SelectedIndexChanged += delegate { give = Helper.Gives[giveBox.SelectedIndex]; if (loading) return; Save(); Work(); }; lLearn = L(a, "", 14, 518, 238, 62, 8.75f, Pal.Tx);
-        L(a, "Marking keys", 14, 584, 100, 18, 9, Pal.Dim); T(a, "Change order", 142, 580, 110, 21, delegate { using (var f = new OrderBox(D.Name, D.Steps, steps, StepName, x => { steps = x; Save(); ShowAll(); })) { f.TopMost = TopMost; f.ShowDialog(this); } }).Font = new Font("Segoe UI", 8.25f); for (int i = 0; i < 4; i++) { int q = i; var m = markBox[i] = Drop(Helper.MarkKeys, 14 + 60 * i, 604, 58, 8.25f); m.DropDownWidth = 90; a.Controls.Add(m); m.SelectedIndex = Helper.MarkKeys.IndexOf(mark[i]); m.SelectedIndexChanged += delegate { SetMark(q, Helper.MarkKeys[m.SelectedIndex]); }; }
+        T(a, "Change order", 142, 580, 110, 21, delegate { using (var f = new OrderBox(D.Name, D.Steps, steps, StepName, x => { steps = x; Follow(); Save(); ShowAll(); }, FirstRows)) { f.TopMost = TopMost; f.ShowDialog(this); } }).Font = new Font("Segoe UI", 8.25f);
         tForget = T(a, "Forget all games", 14, 640, 128, 24, Forget); top = T(a, "Stay on top", 148, 640, 104, 24, delegate { top.Set(!top.Sel); TopMost = top.Sel; });
         var b = Card(290, D.Mid, "2.  Where is everything?", 210); var w = L(b, "Click: it's here.   Right-click: it's not here.", D.Mid - 422, 14, 410, 20, 8.75f, Pal.Dim); w.TextAlign = ContentAlignment.TopRight;
         bool brief = D.Odds != null; int tall = brief ? 54 : 31; if (D.Heads == null) L(b, "MARK THESE. THEY FIND THE SEED", 14, 40, 400, 16, 8, orange, true); int y = brief ? 64 : 58;
-        if (D.Heads != null) { y = 44; for (int k = 0; k < D.Heads.Length; k++) { L(b, D.Heads[k], 14, y, D.Mid - 28, 16, 8, orange, true); y += 20; foreach (int id in D.Rows[k]) { int h = id == D.ArtRow ? 118 : D.Tall != null ? D.Tall[k] : 44; Row(b, id, y, h); y += h + (D.Tall != null ? 3 : 5); } y += D.Tall != null ? 7 : 14; }
+        if (D.Heads != null) { y = 44; for (int k = 0; k < D.Heads.Length; k++) { L(b, D.Heads[k], 14, y, D.Mid - 28, 16, 8, orange, true); y += 20; foreach (int id in D.Rows[k]) { int h = id == D.ArtRow ? 118 : D.Tall != null ? D.Tall[k] : 44; Row(b, id, y, h, D.Tall != null ? 3 : 5, k + 1); y += h + (D.Tall != null ? 3 : 5); } y += D.Tall != null ? 7 : 14; }
             if (D.SignSpots != null) { L(b, D.SignHead, 14, y, D.Mid - 28, 16, 8, orange, true); y += 20; L(b, D.SignName, 14, y + 51, 98, 18, 8.75f, Pal.Tx); int n = D.SignSpots.Length, step = (D.Mid - 122) / n; signs = new Spot[n]; for (int i = 0; i < n; i++) { signs[i] = new Spot { Cursor = Cursors.Default }; signs[i].SetBounds(113 + step * i, y, step - 3, 118); b.Controls.Add(signs[i]); } } }
-        else { foreach (int id in D.Rows[0]) { Row(b, id, y, tall); y += tall + (brief ? 6 : 3); }
+        else { foreach (int id in D.Rows[0]) { Row(b, id, y, tall, brief ? 6 : 3, 1); y += tall + (brief ? 6 : 3); }
         if (D.Codes >= 0) { if (brief) y += 12; L(b, "Sword code", 14, y + (brief ? 28 : 17), 95, 18, 8.75f, Pal.Tx); for (int i = 0; i < 3; i++) { L(b, D.CodeNames[i], 110 + 177 * i, y, 170, 14, 7.5f, Pal.Dim); for (int v = 0; v < 9; v++) Mark(b, D.Codes + i, v, 110 + 177 * i + 19 * v, y + (brief ? 18 : 15), 18, brief ? 38 : 22); } y += 46; } else y += 8;
-        if (D.Rows[1].Length > 0) L(b, "NOT CHECKED IN THE GAME YET. FROM THE SCRIPTS ONLY, SO MARK WHAT YOU REALLY FIND", 14, y, 620, 16, 8, orange, true); y += 18; foreach (int id in D.Rows[1]) { Row(b, id, y, 31); y += 34; } }
+        if (D.Rows[1].Length > 0) L(b, "NOT CHECKED IN THE GAME YET. FROM THE SCRIPTS ONLY, SO MARK WHAT YOU REALLY FIND", 14, y, 620, 16, 8, orange, true); y += 18; foreach (int id in D.Rows[1]) { Row(b, id, y, 31, 3, 2); y += 34; } }
         int side = 982 - D.Mid; var c = Card(302 + D.Mid, side, "3.  Best guesses", 180); Helper.MapButton(c, this, Array.IndexOf(Maps.Names, D.Name)); map = new MapView(D); map.SetBounds(12, 98, 308, 376); c.Controls.Add(map); lRounds = L(c, "", 12, 40, 308, 50, 10.5f, Pal.Tx, true); lRounds.TextAlign = ContentAlignment.MiddleCenter; lRounds.BackColor = Pal.Btn; lMore = L(c, "", 14, 482, 304, 190, 9, Pal.Tx); odds = new OddsView(D); odds.SetBounds(12, 44, side - 24, 620 - D.Foot); if (D.Foot > 0) lMore.SetBounds(14, 668 - D.Foot, side - 26, D.Foot); c.Controls.Add(odds); odds.Visible = brief; map.Visible = lRounds.Visible = !brief; lMore.Visible = !brief || D.Foot > 0;
-        Finish(data); Load2(); ShowAll(); FormClosing += delegate { stop = true; Save(); }; Shown += delegate { ActiveControl = null; }; HandleCreated += delegate { if (started) return; started = true; new Thread(Watch) { IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start(); Work(); };
+        spawnSpots = D.Items[MapDef.Begin].Spots; groups = firstGroups = D.Groups ?? Single(); named.Add(new NameSet(D.Groups == null ? MapDef.Begin : 101, "Spawn spot", spawnSpots));
+        foreach (int id in D.Rows.SelectMany(x => x)) if (D.Items[id].Art == null) named.Add(new NameSet(id, D.Items[id].Name, D.Items[id].Spots)); if (D.SignSpots != null) named.Add(new NameSet(100, "Other skull pedestals", D.SignSpots));
+        gone = D.Gone; instead = D.Instead; Finish(data); Load2(); ShowAll(); FormClosing += delegate { stop = true; Save(); }; Shown += delegate { ActiveControl = null; }; HandleCreated += delegate { if (started) return; started = true; new Thread(Watch) { IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start(); Work(); };
     }
-    void Row(Control b, int id, int y, int h) { var t = D.Items[id]; L(b, t.Name, 14, y + (h - 15) / 2, 98, 18, t.Name.Length > 17 ? 7.5f : 8.75f, Pal.Tx); int w = (D.Mid - 122) / Math.Max(D.Heads == null ? 3 : 2, t.N); for (int v = 0; v < t.N; v++) Mark(b, id, v, 113 + w * t.Place(v), y, w - 3, h); }
-    ComboBox Drop(List<KeyPick> l, int x, int y, int w, float sz) { var m = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Pal.Btn, ForeColor = Pal.Tx, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", sz), DropDownHeight = 420 }; m.Items.AddRange(l.Select(k => k.Name).ToArray()); m.SetBounds(x, y, w, 26); m.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } }; return m; }
+    void Row(Control b, int id, int y, int h, int gap, int group) { var t = D.Items[id]; int n0 = b.Controls.Count; L(b, t.Name, 14, y + (h - 15) / 2, 98, 18, t.Name.Length > 17 ? 7.5f : 8.75f, Pal.Tx); int w = (D.Mid - 122) / Math.Max(D.Heads == null ? 3 : 2, t.N); for (int v = 0; v < t.N; v++) Mark(b, id, v, 113 + w * t.Place(v), y, w - 3, h); Take(group, id, y, h + gap, Since(b, n0)); }
     // the character you restart for, as on Origins
     int give; ComboBox giveBox; int always = -1; ComboBox same; MapRun Start(uint press) { var r = new MapRun(D, press); if (always >= 0) r.Open[MapDef.Who] = 1 << always; return r; }
     bool Worth(MapRun s) { if (always < 0 || s.Open[MapDef.Who] != 1 << always) return s.Any; return Enumerable.Range(1, s.Open.Length - 1).Any(i => s.Open[i] != D.Items[i].Full); }
-    void Click2(Spot s, bool no) { if (now == null) return; int full = D.Items[s.Id].Full, bit = 1 << s.V, was = now.Open[s.Id], v = no ? was ^ bit : was == bit ? full : bit; if (v == 0) v = full; now.Open[s.Id] = v; Changed(); }
-    void Changed() { Save(); Work(); ShowAll(); } void Fresh() { done.Clear(); skipped.Clear(); }
-    void SetMark(int i, KeyPick k) {
-        if (mark[i] == k) return; if (k.Vk != 0 && pick.After == 0 && k.Vk == pick.Vk) k = Helper.MarkKeys[0]; mark[i] = k; if (k.Vk != 0) for (int j = 0; j < 4; j++) if (j != i && mark[j].Vk == k.Vk) { mark[j] = Helper.MarkKeys[0]; markBox[j].SelectedIndex = 0; }
-        if (markBox[i].SelectedIndex != Helper.MarkKeys.IndexOf(k)) markBox[i].SelectedIndex = Helper.MarkKeys.IndexOf(k); Save(); ShowAll();
+    void Click2(Spot s, bool no) { if (now == null) return; int full = D.Items[s.Id].Full, bit = 1 << s.V, was = now.Open[s.Id], v = s.Id == MapDef.Begin ? Hit(was, s.V, no) : no ? was ^ bit : was == bit ? full : bit; if (v == 0) v = full; now.Open[s.Id] = v; Changed(); }
+    void Changed() { Save(); Work(); ShowAll(); } void Fresh() { Restep(); before.Clear(); }
+    protected override bool Live { get { return now != null; } } protected override bool Preset(int id) { return id == MapDef.Who && always >= 0 && now.Open[id] == 1 << always; } protected override int CountOf(int id) { return id == MapDef.Begin ? groups.Count : D.Items[id].N; } protected override Control[] GroupButtons { get { return spots.Where(s => s.Id == MapDef.Begin).Cast<Control>().ToArray(); } } protected override int SpawnId { get { return MapDef.Begin; } }
+    protected override int PlaceOf(int id) { if (id == MapDef.Begin) return GroupOf(now.Open[id]); int v = Only(now.Open[id]); return v < 0 ? -1 : D.Items[id].Place(v); }
+    protected override int Implied(int id) {
+        if (now == null || D.Trio == null || !D.Trio.Contains(id) || now.Open[id] != D.Items[id].Full) return -1; int left = D.Items[id].Full; foreach (int i in D.Trio) if (i != id) { if (Only(now.Open[i]) < 0 || (left & now.Open[i]) == 0) return -1; left &= ~now.Open[i]; } return Only(left);
     }
-    int Next() { if (now == null) return -1; for (int i = 0; i < steps.Length; i++) if (Only(now.Open[steps[i]]) < 0 && !skipped.Contains(steps[i])) return i; return -1; } int[] steps; string StepName(int id) { return D.StepNames[Array.IndexOf(D.Steps, id)]; }   // steps: the order you mark in
-    public void Choose(int o) { int s = Next(); if (s < 0) return; int id = steps[s], old = now.Open[id]; if (o < D.Items[id].N) now.Open[id] = 1 << D.Items[id].Spot(o); else if (o == 3) skipped.Add(id); else return; done.Remove(id); done.Add(id); before[id] = old; Changed(); } readonly Dictionary<int, int> before = new Dictionary<int, int>();
-    public void Undo() { if (now == null || done.Count == 0) return; int id = done[done.Count - 1]; done.RemoveAt(done.Count - 1); skipped.Remove(id); now.Open[id] = before[id]; Changed(); }
+    protected override void Reordered() { Save(); ShowAll(); } protected override void Skip(int id) { skipped.Add(id); done.Remove(id); done.Add(id); before[id] = now.Open[id]; Changed(); }
+    protected override string StepName(int id) { return D.StepNames[Array.IndexOf(D.Steps, id)]; }
+    public override void Choose(int o) { int s = Next(); if (s < 0) return; int id = steps[s], old = now.Open[id]; if (o < CountOf(id)) now.Open[id] = id == MapDef.Begin ? SetOf(o) : 1 << D.Items[id].Spot(o); else if (o == 3) skipped.Add(id); else return; done.Remove(id); done.Add(id); before[id] = old; Changed(); } readonly Dictionary<int, int> before = new Dictionary<int, int>();
+    public override void Undo() { if (now == null || done.Count == 0) return; int id = done[done.Count - 1]; done.RemoveAt(done.Count - 1); skipped.Remove(id); int old; now.Open[id] = before.TryGetValue(id, out old) ? old : D.Items[id].Full; before.Remove(id); Changed(); }
     void Back() { if (now == null) return; Fresh(); restarts = Math.Max(0, restarts - 1); now = games.Count > 0 ? games[games.Count - 1] : null; if (now != null) games.RemoveAt(games.Count - 1); Changed(); }
     void Forget() { if (Uptime.Now() - asked > 5000) { asked = Uptime.Now(); tForget.Text = "Sure? Click again"; tForget.BackColor = Pal.Bad; return; } asked = -1e9; games.Clear(); if (now != null) now = Start(now.Press); Fresh(); tForget.Text = "Forget all games"; tForget.Set(false); Changed(); }
 
     // its own small file. The first time it takes the restart key and the marking keys you use for Origins
     void Load2() {
-        loading = true; try { string f = File.Exists(file) ? file : other; if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { if (l.StartsWith("key ")) { int i = Helper.Keys2.FindIndex(k => k.Name == l.Substring(4)); if (i >= 0) key.SelectedIndex = i; } else if (l.StartsWith("marks ")) { var n = l.Substring(6).Split(','); for (int i = 0; i < 4 && i < n.Length; i++) { int q = Helper.MarkKeys.FindIndex(k => k.Name == n[i]); if (q >= 0) { mark[i] = Helper.MarkKeys[q]; markBox[i].SelectedIndex = q; } } } else if (f == file && l.StartsWith("always ")) { int i; if (int.TryParse(l.Substring(7), out i) && i >= 0 && i < 4) same.SelectedIndex = i + 1; } else if (f == file && l.StartsWith("give ")) giveBox.SelectedIndex = Helper.GiveAt(l); else if (f == file && l.StartsWith("order ")) steps = OrderBox.Read(l, D.Steps) ?? steps; else if (f == file) { var g = MapRun.Parse(D, l); if (g != null && g.Any) games.Add(g); } } } catch { } loading = false;
+        bool grown = false; loading = true; try { string f = File.Exists(file) ? file : other; if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { if (keys.Read(l) || f == file && OwnLine(l)) { } else if (f == file && l.StartsWith("always ")) { int i; if (int.TryParse(l.Substring(7), out i) && i >= 0 && i < 4) same.SelectedIndex = i + 1; } else if (f == file && l.StartsWith("give ")) giveBox.SelectedIndex = Helper.GiveAt(l); else if (f == file && l.StartsWith("order ")) { steps = OrderBox.Read(l, D.Steps, D.Gone, D.Instead) ?? steps; grown = l.Split(',').Length < D.Steps.Length; } else if (f == file) { var g = MapRun.Parse(D, l); if (g != null && g.Any) games.Add(g); } } } catch { } if (grown) Merge(); Settle(); keys.Settle(); loading = false;
     }
     void Save() {
-        if (loading) return; try { var l = new List<string> { "key " + pick.Name, "marks " + string.Join(",", mark.Select(k => k.Name).ToArray()), "always " + always, OrderBox.Write(steps), "give " + give }; l.AddRange(games.Concat(now != null && Worth(now) ? new[] { now } : new MapRun[0]).Select(x => x.ToString())); File.WriteAllLines(file + ".new", l.ToArray()); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch { lHint.Text = "Couldn't save. Put the tool in a folder it can write to, such as Documents."; }
+        if (loading) return; try { var l = new List<string>(keys.Lines) { "always " + always, OrderBox.Write(steps), "give " + give }; l.AddRange(OwnLines); l.AddRange(games.Concat(now != null && Worth(now) ? new[] { now } : new MapRun[0]).Select(x => x.ToString())); File.WriteAllLines(file + ".new", l.ToArray()); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch { lHint.Text = "Couldn't save. Put the tool in a folder it can write to, such as Documents."; }
     }
 
     // catching the restart and the marking keys. It only asks Windows whether a key is down
-    static bool Down(int vk) { return vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; } void Send(Action a) { try { BeginInvoke(a); } catch { } }
+    void Send(Action a) { try { BeginInvoke(a); } catch { } }
     void Watch() {
         bool was = true, esc = true, undone = false; int count = -1; uint since = 0; KeyPick last = null; var held = new uint[4]; var down = new[] { true, true, true, true };   // count: presses since Esc, -1 = not in the pause menu
+        var own = new KeyPick[4];
         while (!stop) {
-            var k = pick; if (k != last) { last = k; was = true; count = -1; } bool d = Down(k.Vk), e = k.After > 0 && Down(27); uint t = timeGetTime(); if (e && !esc) { count = count >= 0 && unchecked(t - since) < 20000 ? -1 : 0; since = t; }
+            // a key that was just set doesn't count until it is pressed again
+            if (keys.Poll(Send)) { was = esc = undone = true; count = -1; for (int i = 0; i < 4; i++) down[i] = true; Thread.Sleep(1); continue; }
+            var k = pick; if (k != last) { last = k; was = true; count = -1; } bool d = KeySet.Down(k.Vk), e = k.After > 0 && KeySet.Down(27); uint t = timeGetTime(); if (e && !esc) { count = count >= 0 && unchecked(t - since) < 20000 ? -1 : 0; since = t; }
             if (d && !was) { bool hit = k.After == 0; if (!hit && count >= 0) { if (unchecked(t - since) > 20000) count = -1; else if (++count == k.After) { hit = true; count = -1; } } if (hit) Send(() => Pressed(t)); }
-            for (int i = 0; i < 4; i++) { bool h = Down(mark[i].Vk); int q = i; if (h && !down[i]) { held[i] = t; undone = false; if (i < 3) Send(() => Choose(q)); } else if (i == 3 && h && !undone && unchecked(t - held[3]) >= 500) { undone = true; Send(Undo); } else if (i == 3 && !h && down[3] && !undone) Send(() => Choose(3)); down[i] = h; }
+            for (int i = 0; i < 4; i++) { var y = mark[i]; if (y != own[i]) { own[i] = y; down[i] = true; if (i == 3) undone = true; } bool h = KeySet.Down(y.Vk); int q = i; if (keys.Three) { if (h && !down[i] && i < 3) Send(() => Walk(q)); down[i] = h; undone = true; continue; } if (h && !down[i]) { held[i] = t; undone = false; if (i < 3) Send(() => Choose(q)); } else if (i == 3 && h && !undone && unchecked(t - held[3]) >= 500) { undone = true; Send(Undo); } else if (i == 3 && !h && down[3] && !undone) Send(() => Choose(3)); down[i] = h; }
             was = d; esc = e; Thread.Sleep(1);
         }
     }
@@ -1181,21 +1371,20 @@ public class MapForm : ToolForm {
         int no = ++workNo, gv = give; if (!started) return; var past = games.Select(x => MapRun.Parse(D, x.ToString())).ToList(); var s = now == null ? null : MapRun.Parse(D, now.ToString()); res = null;
         ThreadPool.QueueUserWorkItem(delegate { MapDef.Model m; MapResult r = null; try { lock (gate) { if (no != workNo) return; m = D.Learn(past); m.Give = gv; if (s != null && s.Marks(0, 1) > 0) r = D.Search(m, s); } } catch { return; } Send(() => { if (no != workNo) return; model = m; res = r; ShowAll(); }); });
     }
-    static string Hint(KeyPick k) { return k.Vk == 0 ? "" : k.Name.Replace("Numpad ", "N").Replace("Page Up", "PgUp").Replace("Page Down", "PgDn").Replace("Insert", "Ins").Replace("Delete", "Del").Replace("Mouse ", "M") + ": "; }
-    void ShowAll() {
-        int next = mark.All(k => k.Vk == 0) ? -1 : Next(); bool some = res != null && res.L.Count > 0, hit = some && res.Hit; tBack.Enabled = tClear.Enabled = now != null;
-        foreach (var s in spots) { int o = now == null ? D.Items[s.Id].Full : now.Open[s.Id]; bool full = o == D.Items[s.Id].Full; s.Mark = full ? 0 : Only(o) == s.V ? 1 : Only(o) >= 0 || (o >> s.V & 1) == 0 ? -1 : 0; s.Known = some; s.P = some ? res.P(s.Id, s.V) : 0; s.Pick = hit && s.P > 0.5; if (!s.Bare) { string hint = next < 0 || steps[next] != s.Id ? "" : Hint(mark[D.Items[s.Id].Place(s.V)]); s.Text = s.Art != null ? hint.TrimEnd(':', ' ') : hint + D.Items[s.Id].Spots[s.V]; } s.Invalidate(); }
-        lRestart.ForeColor = pick.Vk == 0 ? orange : Pal.Tx; lRestart.Text = pick.Vk == 0 ? "Pick your restart key" : now == null ? "Waiting for a restart" : restarts == 0 ? "Restart caught" : "Restart " + restarts + " caught";
-        lHint.Text = pick.Vk == 0 ? "The key you bound to fast_restart, or one of the Menu choices if you restart from the pause menu." : now == null ? "Load " + D.Name + " solo, then restart it" + (pick.After == 0 ? " with " + pick.Name : " from the pause menu") + ". The first load doesn't count." : next < 0 ? "Marks save by themselves. Click anything else you find." : "Next with your keys: " + StepName(steps[next]) + "." + (mark[3].Vk != 0 ? (next >= 0 && D.Items[steps[next]].N < 4 ? " " + mark[3].Name + " skips it." : "") + (done.Count > 0 ? " Hold " + mark[3].Name + " to go back." : "") : "");
+    public override void ShowAll() {
+        int next = keys.Ready ? Next() : -1; bool some = res != null && res.L.Count > 0, hit = some && res.Hit; tBack.Enabled = tClear.Enabled = now != null;
+        foreach (var s in spots) { if (s.Id == MapDef.Begin) { if (s.V >= groups.Count) continue; int set = now == null ? AllSpots : now.Open[s.Id], mine = SetOf(s.V); s.Mark = set == AllSpots ? 0 : (set & ~mine) == 0 ? 1 : (set & mine) == 0 ? -1 : 0; s.Known = some; s.P = some ? GroupP(s.V, i => res.P(s.Id, i)) : 0; s.Pick = hit && s.P > 0.5; s.Here = Here(s.Id, s.V); s.Text = (next >= 0 && !keys.Three && steps[next] == s.Id ? KeyNames.Hint(mark[s.V]) : "") + GroupName(s.V); s.Invalidate(); continue; } s.Soft = D.Items[s.Id].Tier == 2; int o = now == null ? D.Items[s.Id].Full : now.Open[s.Id]; bool full = o == D.Items[s.Id].Full; s.Mark = full ? 0 : Only(o) == s.V ? 1 : Only(o) >= 0 || (o >> s.V & 1) == 0 ? -1 : 0; int own = full ? Implied(s.Id) : -1; s.Auto = own == s.V; if (own >= 0) s.Mark = s.Auto ? 1 : -1; s.Known = some; s.P = some ? res.P(s.Id, s.V) : 0; s.Pick = hit && s.P > 0.5; if (!s.Bare) { string hint = next < 0 || keys.Three || steps[next] != s.Id ? "" : KeyNames.Hint(mark[D.Items[s.Id].Place(s.V)]); s.Text = s.Art != null ? hint.TrimEnd(':', ' ') : hint + D.Items[s.Id].Spots[s.V] + (s.Auto ? ", the one left" : ""); s.Here = Here(s.Id, D.Items[s.Id].Place(s.V)); } s.Invalidate(); }
+        lRestart.ForeColor = pick.Vk == 0 ? orange : Pal.Tx; lRestart.Text = pick.Vk == 0 ? "Set your restart key" : now == null ? "Waiting for a restart" : restarts == 0 ? "Restart caught" : "Restart " + restarts + " caught";
+        string say = Steer(); lHint.Text = pick.Vk == 0 ? "Click the button above, then press the key you bound to fast_restart. Pause menu instead? Right-click the button." : now == null ? "Load " + D.Name + " solo, then restart it" + (pick.After == 0 ? " with " + pick.Shown : " from the pause menu") + ". The first load doesn't count." : say; keys.Show(); if (keys.Say != "") lHint.Text = keys.Say;
         string t = "Restart to begin", u = ""; Color c = Pal.Btn; if (now != null) {
             if (now.Marks(0, 1) == 0) t = "Mark what you find"; else if (res == null) t = "Working it out"; else if (!some) { t = "Something doesn't fit"; c = Pal.Bad; u = "No delay from 0 to " + MapDef.Longest + " ms gives all of this. Check your marks."; }
             else {
                 var p = res.L[0].Key; int ms = unchecked((int)(p.Seed - now.Press)); t = res.Off ? "Not all marks fit" : hit ? "Seed found" : "Narrowing it down"; if (res.Off) c = Pal.Warn; else if (hit) c = Pal.Good;
                 u = hit ? (res.Way == 1 ? "Nearest match: " : "Only match in range: ") + p.Seed + " (" + ms + " ms)." : res.L.Count + " seeds fit. Best: " + p.Seed + ", " + Helper.Pc(res.L[0].Value) + "."; if (res.Way == 1) u += "\nA " + (ms > model.Hi ? "longer" : "shorter") + " delay than usual (" + model.Lo + " to " + model.Hi + " ms)." + (hit ? " More marks will confirm it." : "");
                 int m2 = now.Marks(2, 2); if (hit && m2 > 0 && (D.Odds == null || D.Show != null)) { int good = Enumerable.Range(0, D.Items.Length).Count(i => D.Items[i].Tier == 2 && now.Open[i] != D.Items[i].Full && (now.Open[i] >> p.V[i] & 1) == 1); u += "\nUnchecked marks: the tool was right on " + good + " of " + m2 + "."; }
-                if (!hit) { var f = (D.Odds == null || D.Narrow ? steps.Concat(D.Rows[0]) : steps).Where(i => Only(now.Open[i]) < 0).ToArray(); u += f.Length > 0 ? "\nHelps next: " + D.Items[f[0]].Name.ToLower() + "." : (D.Codes >= 0 ? "\nTo tell them apart, mark one sign of the sword code." : D.Combo != null ? "\nTo tell them apart, " + D.Tell + "." : "\nTo tell them apart, wait for the next thing you find."); } else if (res.Way == 0 && now.Marks(0, D.Narrow ? 2 : 1) < D.Enough) u += "\nFewer than " + D.Enough + " marks are in, so it can still be wrong.";
+                if (!hit) { var f = (D.Odds == null || D.Narrow ? steps.Concat(D.Rows[0]) : steps).Where(i => PlaceOf(i) < 0 && Implied(i) < 0 && CountOf(i) > 1 && (D.Narrow || D.Items[i].Tier < 2)).ToArray(); u += f.Length > 0 ? "\nHelps next: " + D.Items[f[0]].Name.ToLower() + "." : (D.Codes >= 0 ? "\nTo tell them apart, mark one sign of the sword code." : D.Combo != null ? "\nTo tell them apart, " + D.Tell + "." : "\nTo tell them apart, wait for the next thing you find."); } else if (res.Way == 0 && now.Marks(0, D.Narrow ? 2 : 1) < D.Enough) u += "\nFewer than " + D.Enough + " marks are in, so it can still be wrong.";
             } }
-        lVerdict.Text = t; lVerdict.BackColor = c; lSeed.Text = u;
+        if (hit && now != null) u += D.Note(res.L[0].Key); lVerdict.Text = t; lVerdict.BackColor = c; lSeed.Text = u;
         lLearn.Text = "Restart delay: " + model.Delay.ToString("0") + " ms. It looks from " + model.Lo + " to " + model.Hi + " ms first, then 1 ms further at a time, up to " + MapDef.Longest + ".\n" + (model.Games == 0 ? give > 0 ? "Your own give or take." : "Starting delay, refined by your games." : "From your last " + model.Games + (model.Games == 1 ? " marked game." : " marked games."));
         lRounds.BackColor = hit ? Pal.Good : Pal.Btn; lRounds.Text = some ? D.Rounds(res) : "First special rounds";
         for (int i = 0; signs != null && i < signs.Length; i++) { int v = some ? res.L[0].Key.Signs[i] : -1; if (!hit && some && res.L.Any(x => x.Key.Signs[i] != v)) v = -1; signs[i].Art = v < 0 ? null : D.SignArt[v]; signs[i].Pick = signs[i].Known = signs[i].Slim = v >= 0; signs[i].Text = D.SignSpots[i]; signs[i].Invalidate(); }
