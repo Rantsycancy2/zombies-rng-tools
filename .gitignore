@@ -3,6 +3,8 @@ build/
 *.zip
 
 # saved games and settings
+buried_rng_delay.txt
+buried_rng_timer.txt
 *_rng_games.txt
 *_rng_games.txt.new
 rng_tool_map.txt

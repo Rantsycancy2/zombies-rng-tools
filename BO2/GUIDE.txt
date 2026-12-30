@@ -1,0 +1,110 @@
+BO2 RNG TOOL - Buried, Die Rise, Origins, Mob of the Dead and TranZit
+=====================================================================
+
+WHAT IT DOES
+Black Ops 2 Zombies picks its random seed from your PC's uptime, in milliseconds, at the
+moment the map loads. The tool notes when you press your restart key, you mark what you
+see, and it works out the seed. Then it tells you what is coming:
+  Buried           order of the power-ups, signs to punch, maze walls, box after a teddy
+  Die Rise         where the buildable parts are, and the tower order
+  Origins          shield, drone and staff parts, records, torches, first snow, box, drops
+  Mob of the Dead  drop cycle, master key side, Nixie code, shield and acid parts
+  TranZit          Jet Gun parts, drop cycle, and the other parts
+A restart timer can also tell you when to press for the start you want.
+
+NOT CHECKED IN THE GAME YET: Origins, Mob of the Dead and TranZit come from the game's
+scripts only. The pages say so too. Don't trust a KEEP there for a real run yet. A name
+with (?) was guessed from the position, so go by the map.
+
+WHAT IT DOESN'T DO
+It doesn't read or change the game, press keys for you, or use the internet. It only
+checks whether your restart key and your four marking keys are down, and reads the PC's
+clock. Check the rules before you use it for a record or leaderboard run.
+
+WHAT YOU NEED
+  - Windows 10 or 11. Nothing to install, no admin rights.
+  - Black Ops 2 Zombies on Plutonium, played solo.
+  - A key bound to fast_restart. Open the game's console and type, for example:
+        bind F5 fast_restart
+
+START IT
+  1. Unzip it to a normal folder, such as Documents. Don't run it from inside the zip.
+  2. Double-click "BO2 RNG Tool.exe".
+  3. Pick your restart key at the top left. It must be the key you bound in the game.
+     F2 to F5 are also the marking keys on Origins. If you pick one of them here, that
+     marking key moves to another one. The bottom of the Origins page shows which.
+  4. Pick the map at the top left.
+Windows may warn that the publisher is unknown, because the program isn't signed. Only go
+on if you got it from someone you trust. If you'd rather not, leave it, or build it
+yourself from the source. Please don't switch off your virus protection for it.
+If the tool doesn't notice your key and the game runs as administrator, run the game
+normally instead.
+
+YOUR SETTINGS
+The tool keeps two small text files next to itself:
+  buried_rng_delay.txt   keys, map, saved runs and restart rules, for all maps
+  buried_rng_timer.txt   restart timer: what you want, and your timed presses
+Used the older script version (buried_rng_tool.ps1)? Copy these two files from its folder
+to this one and everything carries over. Use only one of the two versions after that: they
+don't share their settings.
+
+TEACH IT YOUR RESTART DELAY (do this first)
+Every PC needs a few milliseconds between the key press and the new seed. Until the tool
+knows yours, it looks at 0 to 40 ms and can't be sure of a seed. Die Rise is the quickest
+way, even if you play other maps, because they use the same delay until they have 5 runs
+of their own.
+  1. Pick Die Rise. In the game, restart Die Rise with your key.
+  2. On the map, click where you spawned (every spot it could be). Pick your character.
+  3. Under Additional information, mark where each part really was. Leave the ones you
+     didn't check on Not checked.
+  4. Press Add run to calibration before you restart again.
+  5. Do this for 3 to 5 restarts. "Give or take" under 10 ms is good.
+On the other maps a run can be added only when exactly one seed fits.
+
+EVERY RESTART
+Restart with your key and enter your spawn and character. The page says keep or restart.
+If it only shows a best guess, enter more. On Die Rise the compressor helps a lot, on
+Buried the first drop. "I restart unless" is your own rule: say what has to be there, and
+the tool takes it for granted in every game you keep.
+
+ORIGINS: MARKING KEYS
+Four keys, F2 to F5 at first, stand for options 1 to 4 of whatever comes next. They work
+while the game is in front, and the next step moves up by itself: who you are, the side
+you spawned on, which of its two spots, first box, shield top, ice record.
+  - The page always shows which key means what.
+  - Key 4 skips a step that has fewer than four choices. Hold it to go back one step.
+  - Change the keys at the bottom of the page. Order changes the order of the steps.
+  - The game sees these keys too, so pick keys it doesn't use.
+With the mouse: click a place if the item is there, right-click if you looked and it
+isn't. Green is likely, the brighter the surer. Helps most next says what to look at.
+
+MOB OF THE DEAD AND TRANZIT
+Mark your spawn and character. On TranZit also mark which bus part is at the depot, or
+None. Assume my spawn saves a click: choose the spot you always wait for. If you are
+somewhere else, click your real spot or press Not there this game, because the tool can't
+always notice it.
+
+RESTART TIMER
+  1. Press Restart timer and choose what you want.
+  2. Pick a moment from the list, or Try within 10 seconds.
+  3. Press your restart key on the long beep, when it says GO.
+  4. Enter what you see under What you got to check the result.
+After 5 timed presses it corrects for you being early or late. Practice, 10 seconds counts
+too, but your key still restarts the game if the game has focus.
+
+THE HONEST ODDS (simulated)
+Hitting one exact millisecond is about 1 in 40 if your presses vary by 15 ms. So the tool
+aims where many seeds nearby are good. With the best moment in 5 minutes:
+  Buried, Max Ammo as first drop      49%   (random restart 25%)
+  Buried, all four drops in order     18%   (random restart 4%)
+  Die Rise, one full tower order      18%   (random restart 4%)
+Steadier presses help the most.
+
+IF SOMETHING IS OFF
+  - "No seed fits" or "Nothing fits": check what you entered. One wrong entry is enough.
+  - A run was wrong: press Undo last.
+  - It forgets everything: the folder is write-protected. Move it to Documents.
+  - Start over: close the tool and delete the two text files.
+  - The window doesn't fit: lower the display scale in Windows settings. The Origins and
+    timer pages are 1340 pixels wide.
+  - Sharing it: leave out the two text files, they are your own runs.
