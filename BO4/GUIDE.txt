@@ -1,0 +1,61 @@
+BO4 Dead of the Night Tool
+
+It works out which of the three dirt piles holds the Alistair's Annihilator part. It uses your PC's clock,
+your restart key and the clues you mark. It never reads the game's memory.
+
+READ THIS FIRST
+ The default timing (30 ms after your key, give or take 15) was measured with solo fast restarts that an earlier version
+ sent to the game itself, through a practice mod. This version doesn't restart the game. You restart it yourself, and that
+ hasn't been measured, so expect the default to be off and the answers to be wrong until the tool has learned your timing.
+ To teach it, save at least 5 games with as many clues marked as you can, and click where the part really was each time.
+ Always restart the same way. If you change how you restart, delete dotn_games.txt so it starts learning again.
+ A start from the lobby uses the random numbers differently, so the tool's answers would be wrong there.
+
+ 1. Put the program in a folder of its own and run it. It keeps its settings and saved games next to it.
+ 2. Set your restart key: click the button under Restart key and press the key or mouse button (3, 4 or 5) you want.
+    Esc or a click elsewhere cancels. It starts as F9.
+    The key only starts the tool's timer and clears the marks. It doesn't restart the game, so press it at the same moment
+    you confirm the restart. If you confirm with Enter or Space, you can set that as the key. Every press starts the
+    timer again, so don't press it once the map has started.
+ 3. Mark what you see by clicking, or with four marking keys, F2 to F5 at first. Click one under Marking
+    keys and press a new key to change it, or right-click it to turn it off. A key can only do one thing.
+    Keys 1 to 4 are options 1 to 4 of the outlined clue, and its buttons show them. Key 4 skips a clue with fewer than
+    four options. Hold key 4 for half a second to take back the last thing the keys did.
+    The rings take two presses: keys 1 to 3 for the column, then key 1 for the top one or key 2 for the bottom one.
+    The first power-up has four options, so key 4 is Bonus Points there.
+    Drag a clue by its title to move it. The order is remembered, and the marking keys follow it.
+    Assume spawn fills in Strife or Essex after every restart, so the keys start at the next clue. If you spawned on the
+    other side, click it, or hold key 4 right after the restart and pick it with key 1 or 2.
+    Once two stones have a task, the third one is filled in, because all three are different. If you mark a task that
+    another stone already has, the newest one counts. Both kinds of filled-in marks are a darker blue with a light frame.
+ 4. The odds for piles A, B and C update after every mark.
+ 5. After digging, press "It was A", "B" or "C". The tool starts by looking 30 ms after your key, give or take 15.
+    Every saved game moves that toward your own delay: one game counts for a fifth, two for
+    two fifths, and from 5 games on the default is ignored. A game is not used if its marks fit no seed or several seeds
+    there, so mark as many clues as you can. If nothing fits,
+    it searches wider, up to 1 second, and says so.
+ 6. Predicted seed is the likeliest seed that fits. It turns green when only one fits. The ms next to it is how long after your key it was.
+
+ 7. The right side also shows where the predicted seed puts the sulfur, the poo and the shield gun, and how sure it is.
+    Once the gun's spot is at least 80% likely, it lights up green in the clue list. That is only a prediction and
+    doesn't count as a clue. If you see the gun, click where it really was and the tool searches again with it.
+
+The window
+ Drag an empty spot to move it. Drag an edge or corner to resize it, and everything in it grows or shrinks along.
+ "Normal size" brings it back. Minimize, fill the screen and close are at the top right, and a double click on an empty
+ spot fills the screen too. Transparency lets you see the game through it, up to 80%.
+ It remembers its size, place and transparency in dotn_window.txt.
+
+The clues
+ Stones      Purple smoke is upstairs, green is the library side, blue is the cellar.
+ Task        What that stone made you do.
+ Coal        Yes or no for each fireplace. A yes for one is enough. No to both means the Study.
+ Rings       The three red dots as seen from the dials. Under each layout is how far to turn each dial, left to right.
+ Perk        Which place in your loadout the perk at the Forest Terrace or Wine Cellar altar has.
+ Power-up    Carpenter is skipped, because it needs five open windows to drop first.
+
+The files it makes
+ dotn_settings.txt and dotn_window.txt hold your keys, choices and window. dotn_games.txt holds the games you saved, which
+ the timing is learned from. Delete it to start over. dotn_presses.txt gets a line for every restart, and you can delete it.
+
+Only the first dial's turn counts for the seed so far. So #1 and #5 count the same, and so do #2 and #6, and #3 and #4.

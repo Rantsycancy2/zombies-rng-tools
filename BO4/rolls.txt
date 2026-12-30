@@ -1,0 +1,22 @@
+# Dead of the Night roll numbers, from 11 practice loads.
+dig 107 1,2,0
+main 38 2,1,0
+cellar 39 1,0
+library 40 2,1,0
+tasks 110
+rings 41 0,0,0 reverse
+coal 89 1,0,2
+candle 101 1,2,0
+handle 83 0,2,1
+gun 86 0,1,2
+window 80 2,0,1
+sulfur 98 0,1,2
+guano 92 0,1,2
+altarplace 42 1,0
+altar 43 0,3,1,2 3,0,1,2
+powerups 47 bonus_points_player,bonus_points_player_shared,nuke,free_perk,hero_weapon_power,small_ammo,wolf_bonus_points,wolf_bonus_ammo,wolf_bonus_hero_power,bonfire_sale,bonus_points_team,carpenter,double_points,fire_sale,full_ammo,insta_kill
+box 178 2,2,2,0,1,2
+spawn 114 0,1,0,1 164
+late 0:0.321 1:0.019 2:0.019 3:0.321 4:0.094 5:0.170 6:0.019 7:0.019 8:0.019
+# Where to look for the seed until enough games are saved: ms after the key, give or take.
+start 30 15
