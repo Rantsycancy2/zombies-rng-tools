@@ -859,7 +859,7 @@ public class Helper : ToolForm {
 // Tier 0: checked against real loads. 1: read from the game's scripts, picked while the map loads. 2: from the scripts only, picked after you spawn. Tier 2 marks never rule out a seed
 // XY: where each spot is. At: one place, when the choice is what stands there
 public class MapItem { public string Name, Short; public int N, Tier; public string[] Spots; public int[] XY, At, Order; public float[][][] Art; public int Full { get { return (1 << N) - 1; } } public int Spot(int place) { return Order == null ? place : Order[place]; } public int Place(int spot) { return Order == null ? spot : Array.IndexOf(Order, spot); } }   // Order: the spots in the order they are shown, if that is not the order of the game
-public class MapPick { public uint Seed; public int[] V, Num, Route, Extra, Signs; public int Tram, Tram2; }   // Signs: the symbols of D.SignSpots. Num: rounds and the like. Extra: numbers of dots for the map
+public class MapPick { public uint Seed; public int[] V, Num, Route, Extra, Signs; public int Tram, Tram2, Rolls; }   // Signs: the symbols of D.SignSpots. Num: rounds and the like. Extra: numbers of dots for the map
 public class MapRun {
     public uint Press; public int[] Open; public readonly MapDef D; public MapRun(MapDef d, uint press) { D = d; Press = press; Open = d.Items.Select(x => x.Full).ToArray(); }
     public bool Any { get { return Enumerable.Range(0, Open.Length).Any(i => Open[i] != D.Items[i].Full); } }
@@ -872,14 +872,14 @@ public class MapRun {
     public int Marks(int lo, int hi) { return Enumerable.Range(0, Open.Length).Count(i => D.Items[i].Tier >= lo && D.Items[i].Tier <= hi && Open[i] != D.Items[i].Full); }
 }
 // the game's own random generator, one roll at a time. Last: a pick from a list with array::random. The game counts its list from the end there (seen in 6 marked games)
-public class Dice { uint s; public uint Now { get { return s; } } public Dice(uint seed) { s = seed; } public int Raw() { unchecked { s = s * 214013u + 2531011u; } return (int)(s >> 17); } public int Of(int n) { return Raw() * n >> 15; } public int Last(int n) { return n - 1 - Of(n); } public void Skip(int n) { while (n-- > 0) Raw(); } public int[] Mix(int n) { var l = Enumerable.Range(0, n).ToArray(); for (int i = 0; i < n; i++) { int j = Of(n), t = l[i]; l[i] = l[j]; l[j] = t; } return l; } }
+public class Dice { uint s; public int Count; public uint Now { get { return s; } } public Dice(uint seed) { s = seed; } public int Raw() { unchecked { s = s * 214013u + 2531011u; } Count++; return (int)(s >> 17); } public int Of(int n) { return Raw() * n >> 15; } public int Last(int n) { return n - 1 - Of(n); } public void Skip(int n) { while (n-- > 0) Raw(); } public int[] Mix(int n) { var l = Enumerable.Range(0, n).ToArray(); for (int i = 0; i < n; i++) { int j = Of(n), t = l[i]; l[i] = l[j]; l[j] = t; } return l; } }
 // One map. Item 0 is always the character and item 1 the spawn spot
 public abstract class MapDef {
     public const int Who = 0, Begin = 1; protected static MapItem It(int tier, string name, string brief, int[] xy, params string[] spots) { return new MapItem { Name = name, Short = brief, Tier = tier, N = spots.Length, Spots = (string[])spots.Clone(), XY = xy }; }
     public string Name, SpawnLabel, Empty; public MapItem[] Items; public int[] Steps; public string[] StepNames; public int[][] Rows; public int Enough = 5;   // Rows: the items in the middle, first the ones that find the seed, then the unchecked ones
     public List<SpawnGroup> Groups; public float[] View; public object[][] Labels; public int[] ExtraXY; public string ExtraShort;   // Groups: the spawn groups it starts with, null = every spot on its own. View: middle x and y, width and height of the map in game units
-    public int Gone = -1, Instead; public int[] Trio; public int Codes = -1; public string[] CodeNames; public string[] Odds; public int[] OddsNum; public int[][] OddsRounds; public int[] Tall; public int Foot; public string ComboRound = "Spiders", ComboTitle = "Possible challenges", Tell = "mark one of your challenges"; public int[] Show = new int[0]; public string[] Heads, ComboNames; public int[] Combo; public int Mid = 650, ArtRow = -1; public bool Narrow; public string SignHead, SignName; public string[] SignSpots; public float[][][] SignArt;   // SignSpots: places that each show one of the drawings, filled in once the seed is known.  Odds: this map only shows the top list, and on the right the odds of these rounds and of every code. Heads: a title for each list in Rows. Mid: how wide the middle is. Tall: how high the rows of each list are, if the page is full. Foot: room for text under the odds. Show: items with their odds at the top right. Tell: what settles it Narrow: marks on things picked after you spawn choose between the seeds that fit, or point to a longer delay, but never rule out all of them
-    // Trio: three items that share the same three options, so two of them give the third.  Gone: a step from an earlier version. Instead: the one that took its place
+    public int Start = 25, Settled; public double StartSd = 6; public string Log; public int Clock = -1; public int Gone = -1, Instead; public int[] Trio; public int Codes = -1; public string[] CodeNames; public string[] Odds; public int[] OddsNum; public int[][] OddsRounds; public int[] Tall; public int Foot; public string ComboRound = "Spiders", ComboTitle = "Possible challenges", Tell = "mark one of your challenges"; public int[] Show = new int[0]; public string[] Heads, ComboNames; public int[] Combo; public int Mid = 650, ArtRow = -1; public bool Narrow; public string SignHead, SignName; public string[] SignSpots; public float[][][] SignArt;   // SignSpots: places that each show one of the drawings, filled in once the seed is known.  Odds: this map only shows the top list, and on the right the odds of these rounds and of every code. Heads: a title for each list in Rows. Mid: how wide the middle is. Tall: how high the rows of each list are, if the page is full. Foot: room for text under the odds. Show: items with their odds at the top right. Tell: what settles it Narrow: marks on things picked after you spawn choose between the seeds that fit, or point to a longer delay, but never rule out all of them
+    // Start: the give or take before any game is marked. StartSd: how far the usual delay may be from 35 ms. Settled: after this many games the range may be as narrow as 20, 0 = right away.  Log: a file that notes every load, for the checker in the debug folder.  Clock: the number in Num that says how many seconds after the first teleport the rocket alarm starts.  Trio: three items that share the same three options, so two of them give the third.  Gone: a step from an earlier version. Instead: the one that took its place
     public abstract MapPick Eval(uint seed); public string Tag = "run"; int saved; public int Saved { get { return saved > 0 ? saved : Items.Length; } set { saved = value; } }   // Saved: the fewest marks a saved game can have, for games from before a mark was added
     public virtual string Note(MapPick p) { return ""; } public virtual bool Older(string tag, int[] v) { return false; } public abstract string Rounds(MapResult r); public abstract string More(MapResult r);
     protected static string Likely(MapResult r, int num) { var g = r.L.GroupBy(x => x.Key.Num[num]).OrderByDescending(x => x.Sum(y => y.Value)).First(); return "round " + g.Key + " (" + Helper.Pc(g.Sum(y => y.Value)) + ")"; }
@@ -899,14 +899,14 @@ public abstract class MapDef {
     protected void Renew() { seen.Clear(); } protected virtual void Study(IList<MapRun> all, Model m) { }   // Study: what else the marked games settle
     public Model Learn(IList<MapRun> all) { foreach (var t in Items) if (t.Tier == 1 && Gone >= 0 && t == Items[Instead]) t.Tier = 2; var m = Learn0(all); Study(all, m); return m; }
     Model Learn0(IList<MapRun> all) {
-        var games = all.Where(g => g.Marks(0, 1) >= 2).ToList(); games = games.Skip(games.Count - 20).ToList(); var m = new Model { Games = games.Count }; if (games.Count == 0) return m;
-        var log = new double[Sds.Length, Far]; for (int k = 0; k < Sds.Length; k++) for (int i = 0; i < Far; i++) { double z = (i - 35) / 6.0; log[k, i] = Math.Log(SdPrior[k] * (0.97 * Math.Exp(-z * z / 2) / 15 + 0.03 * Math.Exp(-i / 800.0) / 800)); }
+        var games = all.Where(g => g.Marks(0, 1) >= 2).ToList(); games = games.Skip(games.Count - 20).ToList(); var m = new Model { Games = games.Count, Spread = Start }; if (games.Count == 0) return m;
+        var log = new double[Sds.Length, Far]; for (int k = 0; k < Sds.Length; k++) for (int i = 0; i < Far; i++) { double z = (i - 35) / StartSd; log[k, i] = Math.Log(SdPrior[k] * (0.97 * Math.Exp(-z * z / 2) / 15 + 0.03 * Math.Exp(-i / 800.0) / 800)); }
         foreach (var g in games) {
             var hits = Enumerable.Range(0, Far).Where(d => g.Fits(Get(unchecked(g.Press + (uint)d)), 1)).ToArray(); double room = Math.Max(1, hits.Length) / (double)Far;
             for (int k = 0; k < Sds.Length; k++) { var sum = new double[Far]; int r = (int)(4 * Sds[k]); foreach (int h in hits) for (int i = Math.Max(0, h - r); i <= Math.Min(Far - 1, h + r); i++) { double z = (h - i) / Sds[k]; sum[i] += Math.Exp(-z * z / 2) / (Sds[k] * 2.5066); } for (int i = 0; i < Far; i++) log[k, i] += Math.Log(0.8 * sum[i] + 0.2 * room); }
         }
         double top = double.MinValue; int best = 0; for (int k = 0; k < Sds.Length; k++) for (int i = 0; i < Far; i++) if (log[k, i] > top) { top = log[k, i]; best = i; }
-        double w = 0, dl = 0, sp = 0; for (int k = 0; k < Sds.Length; k++) for (int i = Math.Max(0, best - 60); i < Math.Min(Far, best + 60); i++) { double p = Math.Exp(log[k, i] - top); w += p; dl += p * i; sp += p * Sds[k]; } m.Delay = dl / w; m.Spread = Math.Min(Widest, Math.Max(1, sp / w)); return m;
+        double w = 0, dl = 0, sp = 0; for (int k = 0; k < Sds.Length; k++) for (int i = Math.Max(0, best - 60); i < Math.Min(Far, best + 60); i++) { double p = Math.Exp(log[k, i] - top); w += p; dl += p * i; sp += p * Sds[k]; } m.Delay = dl / w; m.Spread = Math.Min(Widest, Math.Max(1, sp / w)); if (Settled > 0) m.Spread = Math.Max(m.Spread, Start - (Start - 20.0) * Math.Min(1, games.Count / (double)Settled)); return m;
     }
     public MapResult Search(Model m, MapRun g) {
         var o = new MapResult(); Func<int, MapPick> at = d => Get(unchecked(g.Press + (uint)d)); Action<int> range = tier => { for (int d = m.Lo; d <= m.Hi; d++) { var p = at(d); if (g.Fits(p, tier)) { double z = (d - m.Delay) / Math.Max(3, m.Spread); o.L.Add(new KeyValuePair<MapPick, double>(p, Math.Exp(-z * z / 2))); } } };
@@ -1071,7 +1071,7 @@ public class IslandDef : MapDef {
     }
 }
 // ==== Der Eisendrache ====
-// Read from the game's scripts and the map file by running the scripts. The spawn, character, box and paintings fit in 11 of 12 marked games. The dog round isn't checked yet
+// Read from the game's scripts and the map file by running the scripts. The spawn, character, box and paintings fit in 11 of 12 marked games. The dog round and the rocket aren't checked yet
 public class CastleDef : MapDef {
     static readonly string[] Art = { "On the throne", "On his horse", "Monster battle", "Dead, with arrows" };
     const int Box = 2, Paint = 3, Fizz = 7, Handle = 8, Eagle = 9, Tanks = 10, Glass = 11;
@@ -1079,7 +1079,7 @@ public class CastleDef : MapDef {
         Name = "Der Eisendrache"; SpawnLabel = "Spawn spot, as you face when you load in"; Enough = 5;
         Steps = new[] { Begin, Who, Paint + 3, Box, Paint }; StepNames = new[] { "your spawn spot", "who you are", "the painting in the KRM-262 room", "first box", "the painting in the Great Hall" };
         Rows = new[] { new[] { Paint + 3, Box, Paint } }; Heads = new[] { "MARK THESE, AFTER YOUR SPAWN SPOT AND CHARACTER" };
-        Odds = new[] { "First special round (dogs)" }; OddsNum = new[] { 0 }; OddsRounds = new[] { new[] { 5, 6 } }; View = new[] { 200f, 2250f, 4300f, 4700f }; Labels = new object[0][]; Empty = "";
+        Odds = new[] { "First special round (dogs)" }; OddsNum = new[] { 0 }; OddsRounds = new[] { new[] { 5, 6 } }; Clock = 2; View = new[] { 200f, 2250f, 4300f, 4700f }; Labels = new object[0][]; Empty = "";
         // The spots are in the game's own order. Don't change it. Tier 3: not on the page
         Items = new[] {
             It(1, "Character", "", null, "Tank Dempsey", "Nikolai Belinski", "Edward Richtofen", "Takeo Masaki"),
@@ -1099,9 +1099,10 @@ public class CastleDef : MapDef {
     // The frames (20 a second after the load) come from the scripts: everyone connected 6, everyone spawned 7, the round starts 66
     public override MapPick Eval(uint seed) {
         const int Joined = 2, Ready = 6, Spawned = 7, Round = 66;
-        var d = new Dice(seed); var p = new MapPick { Seed = seed, V = new int[Items.Length], Num = new int[2] }; var v = p.V; var c = new Clocks(d, Clocks.Zone, Clocks.Fizz) { Laid = 5 };
+        var d = new Dice(seed); var p = new MapPick { Seed = seed, V = new int[Items.Length], Num = new int[3] }; var v = p.V; var c = new Clocks(d, Clocks.Zone, Clocks.Fizz) { Laid = 5 };
         c.Last = () => { v[Fizz] = d.Mix(5).First(x => x == 2 || x == 3) - 2; p.Num[1] = 3 + d.Of(4); };
-        d.Skip(54); var art = d.Mix(4); for (int i = 0; i < 4; i++) v[Paint + art[i]] = i;
+        // the wait before the first rocket is picked once, right at the load. It only starts when a teleporter sends you off, 2 s after you buy it, and a fixed minute comes first
+        d.Skip(15); p.Num[2] = 2 + 60 + 30 + d.Of(210); d.Skip(38); var art = d.Mix(4); for (int i = 0; i < 4; i++) v[Paint + art[i]] = i;
         for (int f = Joined; f < Round; f++) {
             c.Run(f);
             if (f == Joined) {
@@ -1183,7 +1184,7 @@ public class GenesisDef : MapDef {
     static readonly string[] Always = { "Nuke", "Insta-Kill", "Double Points", "Max Ammo" };
     const int Box = 2, Trial = 3, Rune = 6, Machine = 10, Drop = 11, Dolly = 13, Door = 14, Clamp = 15, Totem = 16, Gem = 18;
     public GenesisDef() {
-        Name = "Revelations"; SpawnLabel = "Spawn spot"; Enough = 5; Saved = 6;
+        Name = "Revelations"; Log = "revelations_log.txt"; Start = 60; StartSd = 20; Settled = 8; SpawnLabel = "Spawn spot"; Enough = 5; Saved = 6;
         // the order you walk
         Steps = new[] { Begin, Who, Box, Clamp, Gem, Totem + 1 }; StepNames = new[] { "your spawn spot", "who you are", "first box", "where the dragon's jaw is", "where the Keeper gem is", "where the Keeper head is" };
         Rows = new[] { new[] { Box, Clamp, Gem, Totem + 1 }, new[] { Totem, Rune + 3 }, new[] { Rune, Rune + 1, Rune + 2 } };
@@ -1217,8 +1218,10 @@ public class GenesisDef : MapDef {
     public override string More(MapResult r) { return ""; }
 
     // Frames are 20 a second. A counted load showed them: you spawn on frame 1, everyone is connected on 5 and four more rolls come then, the round starts 3 s later, the screen fades in 102 frames after that
+    // Only the checker in the debug folder changes these two: a load that takes longer or shorter would change the later picks
+    public int Ready = 5, Intro = 102;
     public override MapPick Eval(uint seed) {
-        const int Ready = 5, Round = Ready + 60, Song = Round + 40, Fade = Round + 102;
+        int Round = Ready + 60, Song = Round + 40, Fade = Round + Intro;
         var d = new Dice(seed); var p = new MapPick { Seed = seed, V = new int[Items.Length], Num = new int[3] }; var v = p.V;
         var c = new Clocks(d, Clocks.Zone, Clocks.Zone, Clocks.Fizz, Clocks.Tick, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Crystal, Clocks.Once, Clocks.Zone) { Laid = 4 };
         c.Last = () => { v[Machine] = d.Mix(4)[0]; p.Num[2] = 3 + d.Of(4); };
@@ -1235,7 +1238,7 @@ public class GenesisDef : MapDef {
             if (f == Ready) d.Skip(12); else if (f == Song || f == Fade - 3) d.Skip(1);
             else if (f == Round) { d.Skip(1); for (int i = 0; i < 3; i++) v[Dolly + i] = d.Of(3); d.Skip(2); c.At(12, Round + 2); c.At(3, f + 1); }
         }
-        for (int i = 0; i < 3; i++) v[Totem + i] = d.Last(3); return p;
+        p.Rolls = d.Count; for (int i = 0; i < 3; i++) v[Totem + i] = d.Last(3); return p;
     }
 }
 public class MapView : Panel, IDrawn { new int Width { get { return (int)Math.Round(base.Width / Look.K); } } new int Height { get { return (int)Math.Round(base.Height / Look.K); } }
@@ -1260,6 +1263,17 @@ public class MapView : Panel, IDrawn { new int Width { get { return (int)Math.Ro
 // the odds of the first special rounds, and every code or set of challenges that is still possible
 public class OddsView : Panel, IDrawn { new int Width { get { return (int)Math.Round(base.Width / Look.K); } } new int Height { get { return (int)Math.Round(base.Height / Look.K); } }
     readonly MapDef D; public MapResult R; public OddsView(MapDef d) { D = d; DoubleBuffered = true; BackColor = Pal.Card; }
+    static string Min(int s) { return s / 60 + ":" + (s % 60).ToString("00"); }
+    // the fire comes 20 s after the alarm
+    int Rocket(Graphics g, int y, bool some, Font small, Font name, Font big) {
+        var mid = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding; Look.DrawText(g, "First rocket, after you buy your first teleport", name, new Point(0, y), Pal.Tx, TextFormatFlags.NoPadding); y += 20;
+        if (!some) { Look.DrawText(g, "The time shows up here once you mark something.", small, new Rectangle(0, y + 8, Width, 40), Pal.Dim, TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter); return y + 48; }
+        int last = 60, col = (Width - last) / 2; string[] heads = { "Alarm", "Fire", "Odds" }; for (int i = 0; i < 3; i++) Look.DrawText(g, heads[i], small, new Rectangle(col * i, y, i < 2 ? col : last, 18), Pal.Dim, mid); y += 20;
+        var all = R.L.GroupBy(x => x.Key.Num[D.Clock]).Select(x => new KeyValuePair<int, double>(x.Key, x.Sum(z => z.Value))).OrderByDescending(x => x.Value).ToArray(); int show = all.Length <= 9 ? all.Length : 8;
+        for (int i = 0; i < show; i++) { using (var b = new SolidBrush(all.Length == 1 ? R.Hit ? Pal.Good : Pal.Warn : i % 2 == 0 ? Pal.Btn : Pal.Bg)) g.FillRectangle(b, 0, y, Width, 35); string[] t = { Min(all[i].Key), Min(all[i].Key + 20), Helper.Pc(all[i].Value) }; for (int k = 0; k < 3; k++) Look.DrawText(g, t[k], k < 2 ? big : name, new Rectangle(col * k, y, k < 2 ? col : last, 35), Pal.Tx, mid); y += 36; }
+        if (show < all.Length) { Look.DrawText(g, "and " + (all.Length - show) + " more, " + Helper.Pc(all.Skip(show).Sum(x => x.Value)) + " together", small, new Rectangle(0, y, Width, 27), Pal.Dim, mid); y += 28; }
+        Look.DrawText(g, "Minutes and seconds from the moment you pay for it. The alarm starts early if a power-up drops after the first 1:02. Later rockets can't be predicted.", small, new Rectangle(0, y + 6, Width, 70), Pal.Dim, TextFormatFlags.WordBreak); return y + 76;
+    }
     protected override void OnPaint(PaintEventArgs e) {
         var g = e.Graphics; g.ScaleTransform(Look.K, Look.K); bool some = R != null && R.L.Count > 0, words = D.Combo != null; var mid = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding; int y = 0;
         using (var small = new Font("Segoe UI", 8.5f)) using (var name = new Font("Segoe UI", 9.5f, FontStyle.Bold)) using (var big = new Font("Segoe UI", 11.5f, FontStyle.Bold)) using (var tiny = new Font("Segoe UI", 7.5f)) {
@@ -1273,6 +1287,7 @@ public class OddsView : Panel, IDrawn { new int Width { get { return (int)Math.R
                 for (int q = 0; q < parts; q++) { int round = D.OddsRounds[k][q], num = D.OddsNum[k]; double p = some ? R.L.Where(x => x.Key.Num[num] == round).Sum(x => x.Value) : 0; var box = new Rectangle(step * q, y + 20, step - 4, 36); using (var b = new SolidBrush(Pal.Btn)) g.FillRectangle(b, box); if (some && p > 0) using (var b = new SolidBrush(p > 0.5 ? Pal.Good : Pal.Warn)) g.FillRectangle(b, box.X, box.Y, (int)Math.Round(box.Width * p), box.Height); Look.DrawText(g, "Round " + round + (some ? ":  " + (p <= 0 ? "0%" : Helper.Pc(p)) : ""), big, box, some && p <= 0 ? Pal.Dim : Pal.Tx, mid); }
                 y += 68;
             }
+            if (D.Clock >= 0) y = Rocket(g, y, some, small, name, big);
             if (!words && D.Codes < 0) return;
             y += 6; Look.DrawText(g, words ? D.ComboTitle : "Possible sword codes", name, new Point(0, y), Pal.Tx, TextFormatFlags.NoPadding); y += 22; string[] heads = words ? D.ComboNames : new[] { "Canals", "Footlight", "Waterfront" };
             var item0 = D.Combo; int last = words ? 50 : 77, side = words ? 66 : 0, cols = words ? item0.Length : 3, col = (Width - last - side) / cols, high = words ? 36 : 28, foot = words ? 6 : 50; var item = words ? D.Combo : new[] { D.Codes, D.Codes + 1, D.Codes + 2 };
@@ -1348,6 +1363,11 @@ public class MapForm : ToolForm {
     void Load2() {
         bool grown = false; loading = true; try { string f = File.Exists(file) ? file : other; if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { if (keys.Read(l) || f == file && OwnLine(l)) { } else if (f == file && l.StartsWith("always ")) { int i; if (int.TryParse(l.Substring(7), out i) && i >= 0 && i < 4) same.SelectedIndex = i + 1; } else if (f == file && l.StartsWith("give ")) giveBox.SelectedIndex = Helper.GiveAt(l); else if (f == file && l.StartsWith("order ")) { steps = OrderBox.Read(l, D.Steps, D.Gone, D.Instead) ?? steps; grown = l.Split(',').Length < D.Steps.Length; } else if (f == file) { var g = MapRun.Parse(D, l); if (g != null && g.Any) games.Add(g); } } } catch { } if (grown) Merge(); Settle(); keys.Settle(); loading = false;
     }
+    // one line per load and change: restart time, average delay, spread, your give or take, the first range, the marks, and the likeliest seed
+    string noted = ""; void Log(bool some) {
+        var n = CultureInfo.InvariantCulture; string l = now.ToString().Substring(D.Tag.Length + 1) + " " + model.Delay.ToString("0.00", n) + " " + model.Spread.ToString("0.00", n) + " " + give + " " + model.Lo + " " + model.Hi + " " + (some ? res.L.Count + " " + res.L[0].Key.Seed + " " + res.L[0].Value.ToString("0.000", n) : "0 0 0"); if (l == noted) return; noted = l;
+        try { string f = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file)), D.Log); if (File.Exists(f) && new FileInfo(f).Length > 400000) { var all = File.ReadAllLines(f); File.WriteAllLines(f, all.Skip(all.Length / 2).ToArray()); } File.AppendAllText(f, l + "\r\n"); } catch { }
+    }
     void Save() {
         if (loading) return; try { var l = new List<string>(keys.Lines) { "always " + always, OrderBox.Write(steps), "give " + give }; l.AddRange(OwnLines); l.AddRange(games.Concat(now != null && Worth(now) ? new[] { now } : new MapRun[0]).Select(x => x.ToString())); File.WriteAllLines(file + ".new", l.ToArray()); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch { lHint.Text = "Couldn't save. Put the tool in a folder it can write to, such as Documents."; }
     }
@@ -1388,6 +1408,7 @@ public class MapForm : ToolForm {
         lLearn.Text = "Restart delay: " + model.Delay.ToString("0") + " ms. It looks from " + model.Lo + " to " + model.Hi + " ms first, then 1 ms further at a time, up to " + MapDef.Longest + ".\n" + (model.Games == 0 ? give > 0 ? "Your own give or take." : "Starting delay, refined by your games." : "From your last " + model.Games + (model.Games == 1 ? " marked game." : " marked games."));
         lRounds.BackColor = hit ? Pal.Good : Pal.Btn; lRounds.Text = some ? D.Rounds(res) : "First special rounds";
         for (int i = 0; signs != null && i < signs.Length; i++) { int v = some ? res.L[0].Key.Signs[i] : -1; if (!hit && some && res.L.Any(x => x.Key.Signs[i] != v)) v = -1; signs[i].Art = v < 0 ? null : D.SignArt[v]; signs[i].Pick = signs[i].Known = signs[i].Slim = v >= 0; signs[i].Text = D.SignSpots[i]; signs[i].Invalidate(); }
+        if (D.Log != null && now != null && (res != null || now.Marks(0, 1) == 0)) Log(some);
         map.R = res; map.S = now; map.Invalidate(); odds.R = res; odds.Invalidate();
         if (!some && D.Foot > 0) lMore.Text = D.Empty; else if (!some) lMore.Text = "Green dots: likeliest spots. Orange: from the scripts only. Blue: what you marked.\n\n" + D.Empty; else lMore.Text = (hit ? "" : "Most likely, not sure yet.\n") + D.More(res);
     }

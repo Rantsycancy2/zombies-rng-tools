@@ -81,6 +81,10 @@ special round, the dogs on round 5 or 6.
   - The right side shows the odds for the first special round. Its top round is right 79 times in
     100 with the spawn and character, 92 with the KRM painting, 96 with the box and 98 with the
     Great Hall painting (simulated restarts with a steady delay).
+  - Below that is the first rocket: how long after you pay for your first teleport the alarm starts,
+    and the fire 20 seconds later. The wait is picked when the map loads, but it only starts with
+    that teleport. If a power-up drops after the first 1:02, the alarm starts right then. Later
+    rockets are picked during the game, so they can't be predicted. Not checked in the game yet.
   - Checked in marked games: the spawn, character, box and both paintings fit together in 11 of 12,
     each with a delay of 13 to 59 ms. Not checked yet: the round of the dogs itself.
   - Solo restarts only.
@@ -140,7 +144,8 @@ YOUR RESTART KEY
   - The tool counted something that wasn't a restart? Press Not a restart.
 
 YOUR GAMES
-The restart delay starts at 35 ms, give or take 25. Your last 20 marked games refine it, using
+The restart delay starts at 35 ms, give or take 25 (60 on Revelations, narrowing to about 20
+over your first 8 marked games). Your last 20 marked games refine it, using
 everything you marked in them; older ones no longer count. The range can get narrower than that,
 not wider, and it never goes below 0 ms. That is the Auto setting. To choose the range yourself,
 pick a number in the "Give or take" list on the left, 5 to 100 ms. It then stays at that number
@@ -231,3 +236,6 @@ IF SOMETHING IS OFF
     (shadows_rng_games.txt for Shadows of Evil, zetsubou_rng_games.txt for Zetsubou No Shima,
     eisendrache_rng_games.txt for Der Eisendrache, gorod_rng_games.txt for Gorod Krovi,
     revelations_rng_games.txt for Revelations).
+  - On Revelations the tool also writes revelations_log.txt: for each restart the time, your marks,
+    the delay range and the seed it found. If the Keeper flag is often wrong for you, mark the flag
+    you really found, and send both Revelations files to whoever gave you the tool.
