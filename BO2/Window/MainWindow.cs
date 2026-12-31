@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -13,6 +14,20 @@ public partial class Helper : Form {
     [DllImport("winmm.dll")] static extern uint timeGetTime();
     [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    [StructLayout(LayoutKind.Sequential)] struct Throttle { public uint Version, Control, State; }
+    [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int what, ref Throttle t, int size);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+
+    // Windows 11 makes a program's clock coarser (about 16 ms) when its window is covered, which is always the case during a
+    // game. This asks it not to
+    static void KeepClock() {
+        try {
+            var t = new Throttle { Version = 1, Control = 5, State = 0 };
+            SetProcessInformation(GetCurrentProcess(), 4, ref t, 12);
+        } catch {
+        }
+    }
+
     public string DataFile;
     List<double> delays = new List<double>();
     uint press;
@@ -22,19 +37,10 @@ public partial class Helper : Form {
     List<Cand> cands = new List<Cand>();
     Tog top;
     ComboBox mapC;
-    Tog[] compT, chT, ammoT, signT;
+    Tog[] chT, ammoT, signT;
     int limit = 2, shift;
     MapPanel map;
-    Label lRestart, lDelay, lSeed, lFit, lVerdict, lInfo;
-    ComboBox key;
-    static readonly List<Tuple<string, int>> Keys2 = Enumerable.Range(1, 12).Select(i => Tuple.Create("F" + i, 0x6F + i))
-        .Concat(new[] { Tuple.Create("Insert", 0x2D), Tuple.Create("Home", 0x24), Tuple.Create("End", 0x23),
-        Tuple.Create("Page Up", 0x21), Tuple.Create("Page Down", 0x22), Tuple.Create("Delete", 0x2E), Tuple.Create("Mouse 3", 4),
-        Tuple.Create("Mouse 4", 5), Tuple.Create("Mouse 5", 6) })
-        .Concat(Enumerable.Range(0, 10).Select(i => Tuple.Create("Numpad " + i, 0x60 + i)))
-        .Concat(Enumerable.Range(0, 10).Select(i => Tuple.Create("" + i, 0x30 + i)))
-        .Concat(Enumerable.Range(0, 26).Select(i => Tuple.Create("" + (char)(65 + i), 0x41 + i))).ToList();
-
+    Label lFrom, lRestart, lDelay, lSeed, lFit, lVerdict, lInfo;
     Label L(Control p, string t, int x, int y, int w, int h, float sz, Color c, bool bold) {
         var l = new Label { Text = t, ForeColor = c, Font = new Font("Segoe UI", sz, bold ? FontStyle.Bold : FontStyle.Regular),
             AutoSize = false };
@@ -81,14 +87,20 @@ public partial class Helper : Form {
         }
         BackColor = Pal.Bg;
         ForeColor = Pal.Tx;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
+        FormBorderStyle = FormBorderStyle.None;
+        ResizeRedraw = true;
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.None;
-        LoadTimer();
+        LoadLook();
         KeepClock();
         Build();
-        FormClosing += delegate { stop = true; };
+        Application.AddMessageFilter(this);
+        FormClosing += delegate {
+            stop = true;
+            SaveLook();
+        };
+        Disposed += delegate { Application.RemoveMessageFilter(this); };
         timeBeginPeriod(1);
         var th = new Thread(Watch) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
         th.Start();
@@ -96,70 +108,67 @@ public partial class Helper : Form {
 
     // the window for the chosen map
     void Build() {
-        // three columns on both maps, Die Rise's first one is wider; growing must not push the window off the screen
-        LeaveTimer();
-        var area = Screen.FromControl(this).WorkingArea;
-        bool inside = Right <= area.Right;
-        ClientSize = new Size(Timed || Core.M == 2 ? 1340 : Core.M > 0 ? 1148 : 1136, 688);
-        if (Visible && inside && Right > area.Right) Left = Math.Max(area.Left, area.Right - Width);
+        // two or three columns, built in their normal size
+        StopKey();
+        Still(true);
+        framed = false;
+        Look.K = 1;
+        pageWide = Core.M == 2 ? 1190 : Core.M == 3 ? 770 : Core.M == 4 ? 1036 : Core.M > 0 ? 1148 : 758;
         foreach (var c in Controls.Cast<Control>().ToArray()) c.Dispose();
         Controls.Clear();
         ResetPages();
+        if (tipT != null) tipT.Dispose();
+        tip = null;
+        tipT = null;
         Text = "BO2 RNG Tool - " + Names[Core.M];
-        compT = null;
         delays.Clear();
         cals.Clear();
         saw = Blank();
         markT = null;
-        wishT = null;
         ruleB = null;
         pPick = null;
         list = null;
         partT = null;
         dropT = null;
+        rows.Clear();
+        held = null;
+        if (rowTip != null) rowTip.Dispose();
+        rowTip = null;
+        assumeT = null;
+        groupT = null;
+        tGroups = null;
         lCal = null;
         lOne = null;
+        lDelay = null;
         lExp = null;
         tAdd = null;
         viewT = null;
         tClear = null;
-        clock = null;
+        lFrom = null;
+        pKeys = null;
         chr = -1;
         cands = new List<Cand>();
         // --- left: restart and what you see
-        if (Timed)
-            TimerPage();
-        else if (Core.M > 1)
+        if (Core.M > 1)
             NewMap();
         else if (Core.DR)
             Rises();
         else {
-            var a = Card(12, 356, "1.  Restart", 150);
-            MapKey(a, 198);
-            TimerSwitch(a, 232);
-            L(a, "Where did you spawn?  (arrow = where you look)", 14, 106, 328, 20, 9, Pal.Dim, false);
-            map = new MapPanel();
-            map.SetBounds(14, 128, 328, 300);
-            map.Changed = Solve;
-            a.Controls.Add(map);
-            Who(a, 440, 162, 34);
-            lFit = L(a, "", 14, 538, 328, 36, 9, Pal.Tx, false);
-            lSeed = L(a, "", 14, 580, 328, 20, 9, Pal.Dim, false);
-            OnTop(a, 232);
+            BuriedStart(Card(12, 356, "1.  Restart", 150));
             Buried();
-            FirstDrop(Card(758, 366, "3.  Additional information"));
         }
         LoadD();
-        if (Core.DR && !Timed) One(limT, limit - 1);
+        if (Core.DR) One(limT, limit - 1);
         if (Core.M > 0) {
             ShowRule();
             ShowSaw();
             ShowExpected();
         }
         ShowDelay();
-        if (hasPress || Timed) Show2();
+        if (hasPress) Show2();
         Waiting();
-        if (Timed) beat.Start();
+        Frame();
+        Still(false);
     }
 
     // the parts of the left column that all maps have
@@ -172,46 +181,36 @@ public partial class Helper : Form {
         };
         // vk 0 = no key chosen yet, so nothing is caught
         L(a, "Your fast_restart key", 14, 42, 140, 20, 9, Pal.Dim, false);
-        key = C(a, Keys2.Select(k => k.Item1).ToArray(), x, 38, 144);
-        key.SelectedIndex = Keys2.FindIndex(k => k.Item2 == vk);
-        key.SelectedIndexChanged += delegate {
-            if (key.SelectedIndex < 0) return;
-            vk = Keys2[key.SelectedIndex].Item2;
-            if (!loading) FreeKeys();
-            Save();
-            if (!loading) Waiting();
-        };
+        key = KeyB(a, 0, x, 37, 144, 27);
+        ShowKeyBoxes();
         lRestart = L(a, Idle, 14, 72, 288, 24, 11, Pal.Tx, true);
     }
 
-    string Idle { get { return vk == 0 ? "Pick your key above" : "Waiting for a restart"; } }
+    string Idle { get { return vk == 0 ? "Set your key above" : "Waiting for a restart"; } }
 
     // before the first restart: what to do next
     void Waiting() {
         if (hasPress) return;
         lRestart.Text = Idle;
         lRestart.ForeColor = vk == 0 ? orange : Pal.Tx;
-        if (Timed) {
-            ShowTimed();
-            return;
-        }
-        lVerdict.Text = vk == 0 ? "Pick your restart key" : "Restart to begin";
+        lVerdict.Text = vk == 0 ? "Set your restart key" : "Restart to begin";
         bool fresh = cals.Count + delays.Count == 0;
         string bind = "In the game's console, bind a key to fast_restart, for example:  bind F5 fast_restart";
         if (Core.M > 0) {
-            lNote.Text = vk == 0 ? "First bind one in the game's console:  bind F5 fast_restart" : "";
+            lNote.Text = vk == 0 ? "Bind one in the game's console, like  bind F5 fast_restart.  Then click the button at the top left and press it." : "";
             return;
         }
         lInfo.Text = !fresh && vk != 0 ? "" : "First steps\n\n1.  " + bind
-            + "\n\n2.  Pick the same key at the top left.\n\n3.  Teach the tool your restart delay. That is quickest on Die Rise: restart, mark what you see, add the run, 3 to 5 times. Buried uses it too.\n\n4.  Then restart here and enter your spawn and character.";
+            + "\n\n2.  Click the button at the top left and press the same key.\n\n3.  Teach the tool your restart delay. That is quickest on Die Rise: restart, mark what you see, add the run, 3 to 5 times. Buried uses it too.\n\n4.  Then restart here and mark your spawn and character."
+            + (HasStart ? " The page assumes you only play " + SpotsText + "." : "");
     }
 
-    void Who(Panel a, int y, int w, int step, int x = 14) {
-        L(a, "Who are you?", x, y, 200, 18, 9, Pal.Dim, false);
+    void Who(Panel a, int y, int w, int step, int x = 14, int cols = 2) {
+        L(a, "Who are you?", x, y, Math.Min(200, cols * (w + 4)), 18, 9, Pal.Dim, false);
         chT = new Tog[4];
         for (int i = 0; i < 4; i++) {
             int q = i;
-            chT[i] = T(a, People[i], x + (w + 4) * (i % 2), y + 19 + step * (i / 2), w, 29, delegate {
+            chT[i] = T(a, People[i], x + (w + 4) * (i % cols), y + 19 + step * (i / cols), w, Math.Min(29, step - 3), delegate {
                 chr = q;
                 One(chT, q);
                 Solve();
@@ -227,17 +226,34 @@ public partial class Helper : Form {
     }
 
     void Watch() {
-        bool was = false;
+        bool was = true;
+        int last = -1;
         while (!stop) {
-            WatchMarks(timeGetTime(), isDown, hold);
-            bool d = (GetAsyncKeyState(vk) & 0x8000) != 0;
-            if (d && !was) {
-                uint t = timeGetTime();
-                try { BeginInvoke((Action)(() => Pressed(t))); } catch { }
+            turn = keyTurn;
+            if (turn != last) {
+                last = turn;
+                was = true;
+                hold.Rest();
             }
-            was = d;
+            if (waitFor < 0 && !hush) {
+                WatchMarks(timeGetTime(), isDown, hold);
+                bool d = isDown(vk);
+                if (d && !was) {
+                    uint t = timeGetTime();
+                    Send(() => Pressed(t));
+                }
+                was = d;
+            }
             Thread.Sleep(1);
         }
+    }
+
+    // from the watching thread to the window. A press from before a key was set no longer counts
+    int turn;
+
+    void Send(Action a) {
+        int q = turn;
+        try { BeginInvoke((Action)(() => { if (q == keyTurn && waitFor < 0) a(); })); } catch { }
     }
 
     void One(Tog[] t, int i) { for (int k = 0; k < t.Length; k++) t[k].Set(k == i); }
@@ -261,9 +277,7 @@ public partial class Helper : Form {
         ShowSaw();
         Tell("");
         lRestart.Text = "Restart " + restarts + " caught";
-        early = "";
         Restarted();
-        Caught(t);
         Solve();
     }
 
@@ -279,7 +293,7 @@ public partial class Helper : Form {
         Near(t, out lo, out hi);
         string at = " Looks first at " + lo + " to " + hi + " ms.";
         tUndo.Enabled = cals.Any(x => x.Map == Core.M);
-        lDelay.Text = (alone ? me + "'s own " + Own + " runs, "
+        if (lDelay != null) lDelay.Text = (alone ? me + "'s own " + Own + " runs, "
             + (Own > Newest ? "only the newest " + Newest + " count." : "nothing borrowed.") : (Core.M > 1 ? "" : me + ": ") + Own
             + " of 5 own runs" + (lend ? ", borrowing " + other + "." : ".")) + "\n"
             + (t == null ? "Restart delay not learned yet." + at
@@ -287,12 +301,37 @@ public partial class Helper : Form {
             ? "Restart delay: " + d + " ms, give or take " + s + ".\n" + at.Trim() : "Restart delay not settled. Best guess " + d
             + " ms, " + (used == 1 ? "from one run only" : (100 * t.Sure).ToString("0") + "% sure") + "." + at
             + " Add another run.");
-        if (Timed)
-            lFrom.Text = t == null ? "" : (alone ? "Own delay " : "Delay ") + d + " ms, give or take " + s
-                + (alone ? "" : " (" + Own + " of 5 own)");
+        if (lFrom != null)
+            lFrom.Text = t == null ? "Restart delay not learned yet." : ok ? (alone ? "Own delay: " : "Delay: ") + d + " ms, give or take " + s
+                + (alone ? "." : " (" + Own + " of 5 own runs).") : "Delay not settled. Best guess " + d + " ms.";
         ShowOne();
         ShowExpected();
-        Soon();
+    }
+
+    // two runs that agree are the least that counts as learned
+    bool Ready(Timing t) { return t != null && t.Sure >= 0.8 && Used().Count() + Typed().Count > 1; }
+
+    static string Pc(double x) {
+        return x > 0.995 && x < 1 ? "99%" : x <= 0 ? "0%" : x < 0.001 ? "under 0.1%" : x < 0.1
+            ? (100 * x).ToString("0.0", CultureInfo.InvariantCulture) + "%" : (100 * x).ToString("0") + "%";
+    }
+
+    // the same restart on another form of the page, so what was entered goes along
+    void SwitchPage() {
+        int marks = Core.M > 0 ? map.Marks : 0, pick = map.Pick, c = chr;
+        var s = saw;
+        Build();
+        if (hasPress) lRestart.Text = "Restart " + restarts + " caught";
+        saw = s;
+        chr = c;
+        if (Core.M > 0) {
+            map.Marks = marks;
+            map.Pick = pick;
+        } else map.Set(pick);
+        map.Invalidate();
+        One(chT, chr);
+        ShowSaw();
+        Solve();
     }
 
     // ---- where to look: only the usual delays, learned or 20 give or take 20. If none of those seeds fits, 1 ms more to each

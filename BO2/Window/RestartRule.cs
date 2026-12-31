@@ -24,8 +24,6 @@ public partial class Helper {
     Label lCal, lOne;
     bool pinned, marking;
     readonly Dictionary<string, Timing> learned = new Dictionary<string, Timing>();
-    // the first drop was a Carpenter or Fire Sale, so the other four all come one later
-    bool Extra1 { get { return saw.Drop > 3; } }
 
     // ---- the spawn and character to expect, before you have seen them: the likeliest seeds, those with the same pair taken
     // together. Only a prediction, never counted as seen
@@ -39,15 +37,15 @@ public partial class Helper {
     // the others these parts are known without a click.
     // An assumed part is never used to learn the restart delay; "These are right" turns it into one you marked
     // the parts that can be in the spawn room, and which of their two spots that is. RuleRow: in the order of the part list. The
-    // bellows came last, so older files leave them out
-    static readonly int[] RulePart = { 0, 2, 3, 1 }, RuleSpot = { 0, 0, 1, 1 }, RuleRow = { 0, 3, 1, 2 };
+    // bellows came last, so older files leave them out. The last three are the Sliquifier parts. Nothing is assumed of them any
+    // more; the line an older version saved for them (rule2) does nothing, but stays in the file
+    static readonly int[] RulePart = { 0, 2, 3, 1, 4, 5, 6 }, RuleSpot = { 0, 0, 1, 1, 0, 0, 1 }, RuleRow = { 0, 3, 1, 2, 4, 5, 6 };
     // rule: 1 = must be in spawn, 0 = must not, -1 = any. ruleOff: "Not true this game". ruleMiss: no seed fits with it
-    int[] rule = { -1, -1, -1, -1 };
-    bool ruleOff, ruleMiss, withRule = true;
-    Label lComp, lRule, lOdds, lAssumed;
+    int[] rule = { -1, -1, -1, -1, -1, -1, -1 };
+    bool ruleOff, ruleMiss;
+    Label lRule, lOdds;
     Tog tOff, tRight;
     Panel pRule;
-    Tog[][] ruleT;
     bool HasRule { get { return Core.M > 1 ? Rule.Any(x => x != 0) : rule.Any(x => x >= 0); } }
     int Needs(int i) { return rule[i] == 1 ? RuleSpot[i] : 1 - RuleSpot[i]; }
     bool Assumed(int i) { return Core.DR && hasPress && !ruleOff && !ruleMiss && rule[i] >= 0 && saw.Parts[RulePart[i]] < 0; }
@@ -59,24 +57,13 @@ public partial class Helper {
             return Core.M > 1 ? BrokenNew : !Core.DR || ruleOff ? ""
                 : string.Join(", ", RuleRow.Where(i => rule[i] >= 0 && saw.Parts[RulePart[i]] >= 0
                 && saw.Parts[RulePart[i]] != Needs(i))
-                .Select(i => Rise.PartNames[RulePart[i]].ToLower() + (rule[i] == 1 ? " not in spawn" : " in spawn")).ToArray());
+                .Select(i => Rise.PartNames[RulePart[i]].ToLower() + (rule[i] == 1 ? " not " : " ") + PlaceOf(i)).ToArray());
         }
     }
 
-    string RuleText {
-        get {
-            if (Core.M > 1) return RuleTextNew;
-            Func<int, string> n = v => string.Join(", ",
-                RuleRow.Where(i => rule[i] == v).Select(i => Rise.PartNames[RulePart[i]].ToLower()).ToArray());
-            string a = n(1), b = n(0);
-            return (a == "" ? "" : "In spawn: " + a + ".") + (a != "" && b != "" ? "  " : "")
-                + (b == "" ? "" : "Not in spawn: " + b + ".");
-        }
-    }
-
-    void ReadRule(string s) {
-        if (s.Length != 3 && s.Length != 4 || s.Any(c => "-01".IndexOf(c) < 0)) return;
-        for (int i = 0; i < s.Length; i++) rule[i] = "-01".IndexOf(s[i]) - 1;
+    void ReadRule(string s, int at = 0) {
+        if (s.Length != 3 && (s.Length != 4 || at > 0) || s.Any(c => "-01".IndexOf(c) < 0)) return;
+        for (int i = 0; i < s.Length; i++) rule[at + i] = "-01".IndexOf(s[i]) - 1;
     }
 
     void RuleButtons(Panel p, int x, int y, int w, int h) {
@@ -87,9 +74,11 @@ public partial class Helper {
         tRight = T(p, "These are right", x + w + 4, y, w, h, delegate {
             if (Core.M > 1)
                 ConfirmNew();
-            else
-                for (int i = 0; i < 4; i++)
+            else {
+                for (int i = 0; i < 7; i++)
                     if (Assumed(i)) saw.Parts[RulePart[i]] = Needs(i);
+                ShowSaw();
+            }
             Marked();
         });
         foreach (var t in new[] { tOff, tRight }) {
@@ -98,59 +87,32 @@ public partial class Helper {
         }
     }
 
-    void RuleRows(Panel b) {
-        L(b, "I also restart unless these parts are right", 14, 554, 260, 18, 9, Pal.Dim, false);
-        T(b, "Change", 280, 551, 72, 21, delegate {
-            pRule.Visible = !pRule.Visible;
-            if (pRule.Visible) pRule.BringToFront();
-        });
-        lRule = L(b, "", 14, 574, 338, 18, 9, Pal.Tx, false);
-        RuleButtons(b, 14, 594, 167, 25);
-        pRule = new Panel { BackColor = Pal.Bg, Visible = false };
-        pRule.SetBounds(6, 116, 354, 382);
-        b.Controls.Add(pRule);
-        L(pRule, "I restart unless", 12, 10, 300, 24, 11.5f, Pal.Tx, true);
-        L(pRule,
-            "After each restart the tool then takes these parts as known, which narrows your seed at once. What you mark yourself always wins.",
-            12, 36, 330, 50, 9, Pal.Dim, false);
-        ruleT = new Tog[4][];
-        string[] at = { "by the door", "by the lift", "at Olympia", "on the stairs" };
+    // Die Rise: what the tool may assume of the four Trample Steam parts
+    void RuleRows(Panel b, int y) {
+        L(b, "Assume, restart if not", 14, y + 2, 138, 18, 9, Pal.Dim, false);
+        RuleButtons(b, 154, y, 104, 21);
+        Look.Put(tRight, new Rectangle(262, y, 90, 21));
+        tOff.Font = tRight.Font = new Font("Segoe UI", 7.75f);
+        assumeT = new Tog[4][];
         for (int row = 0; row < 4; row++) {
-            int i = RuleRow[row], q = i, y = 86 + 56 * row;
-            L(pRule, Rise.PartNames[RulePart[i]] + "  (" + at[i] + ")", 12, y, 320, 20, 9.5f, Pal.Tx, false);
-            ruleT[i] = new Tog[3];
+            int part = RulePart[RuleRow[row]], q = part, at = y + 24 + 23 * row;
+            L(b, Rise.PartNames[part], 14, at + 1, 76, 20, 9f, Pal.Tx, false);
+            assumeT[part] = new Tog[3];
             for (int k = 0; k < 3; k++) {
-                int v = k == 0 ? -1 : 2 - k;
-                ruleT[i][k] = T(pRule, k == 0 ? "Any" : k == 1 ? "Must be in spawn" : "Must not be in spawn", k == 0 ? 12 : k == 1
-                    ? 76 : 206, y + 21, k == 0 ? 60 : k == 1 ? 126 : 136, 27, delegate {
-                    rule[q] = v;
-                    ruleOff = false;
-                    Save();
-                    ShowRule();
-                    Marked();
-                    ShowSaw();
-                });
-                ruleT[i][k].Font = new Font("Segoe UI", 8.5f);
+                int v = k - 1;
+                assumeT[part][k] = T(b, k == 0 ? "Ask me" : AlwaysText(part, v), k == 0 ? 92 : 146 + 104 * v, at, k == 0 ? 50 : 102, 21,
+                    delegate { SetRule(q, v); });
+                assumeT[part][k].Font = new Font("Segoe UI", 7.75f);
             }
         }
-        lOdds = L(pRule, "", 12, 314, 330, 20, 9, Pal.Tx, false);
-        T(pRule, "Done", 12, 340, 330, 30, delegate { pRule.Visible = false; });
     }
 
     void ShowRule() {
-        if (Timed) {
-            ShowGoal();
-            return;
-        }
         if (Core.M > 1) {
             ShowRuleNew();
             return;
         }
-        int n = rule.Count(x => x >= 0);
-        lRule.Text = n == 0 ? "No rule set for parts in spawn." : RuleText;
-        for (int i = 0; i < 4; i++) One(ruleT[i], rule[i] < 0 ? 0 : 2 - rule[i]);
-        lOdds.Text = n == 0 ? "Every restart passes." : "About 1 in " + (1 << n) + " random restarts pass ("
-            + (100.0 / (1 << n)).ToString("0.#", CultureInfo.InvariantCulture) + "%).";
+        ShowAssume();
     }
 
     void Tell(string t) { if (lCal != null) lCal.Text = t; }
@@ -163,27 +125,42 @@ public partial class Helper {
     bool Settled(Timing t) { return t != null && t.Sure >= 0.8 && Used(false).Count + Typed(false).Count > 2; }
     static string UndoText { get { return Core.M > 1 ? "Undo last run" : Core.DR ? "Undo last Die Rise" : "Undo last Buried"; } }
 
+    // rules from an older version that no page shows any more: they do nothing, but stay in the file
+    readonly List<string> unused = new List<string>();
+
     void ReadRuleNew(string l) {
         var q = l.Split(' ');
         int k = Array.IndexOf(Files, q[0]);
+        if (k == 4) {
+            unused.Add("rule_" + l);
+            return;
+        }
         if (k < 2 || q.Length != 2) return;
         var r = MapDef.Unpack(MapDef.All[k], q[1]);
-        if (r != null) rules[k] = r;
+        if (r == null) return;
+        for (int i = 0; i < r.Length; i++)
+            if (MapDef.All[k].TakeMarks[i] != 0) r[i] = 0;
+        rules[k] = r;
     }
 
     IEnumerable<string> RuleLines() {
-        for (int k = 2; k < rules.Length; k++)
+        for (int k = 2; k < 4; k++)
             if (rules[k].Any(x => x != 0)) yield return "rule_" + Files[k] + " " + MapDef.Pack(MapDef.All[k], rules[k]);
+        foreach (var l in unused) yield return l;
     }
 
     void ConfirmNew() {
         for (int i = 0; i < Rule.Length; i++)
-            if (AssumedNew(i)) saw.Marks[i] = Rule[i];
+            if (AssumedNew(i)) {
+                saw.Marks[i] = Rule[i];
+                // on Origins a mark never works unseen
+                if (Core.M == 2 && !marks.Contains(Def.Items[i].Key)) SetMarks(With(Def.Items[i].Key));
+            }
     }
 
     string BrokenNew {
         get {
-            return ruleOff ? "" : string.Join(", ",
+            return ruleOff || Core.M == 4 ? "" : string.Join(", ",
                 Enumerable.Range(0, Rule.Length).Where(i => Rule[i] != 0 && saw.Marks[i] != 0 && (saw.Marks[i] & Rule[i]) == 0)
                 .Select(i => Def.Items[i].Label.ToLower() + " "
                 + MaskText(Def.Items[i], saw.Marks[i], Def.Allowed(i)).TrimEnd('?')).ToArray());
@@ -195,26 +172,6 @@ public partial class Helper {
             return string.Join("  ", Enumerable.Range(0, Rule.Length).Where(i => Rule[i] != 0)
                 .Select(i => Def.Items[i].Label + ": " + MaskText(Def.Items[i], Rule[i], Def.Allowed(i)).TrimEnd('?') + ".")
                 .ToArray());
-        }
-    }
-
-    Goal WantNew {
-        get {
-            var g = Goal.For(Mi);
-            g.Spawns = G.Spawns;
-            g.Char = G.Char;
-            for (int i = 0; i < Rule.Length; i++)
-                g.Masks[i] = Rule[i] == 0 || (Rule[i] & G.Masks[i]) == 0 && G.Masks[i] != 0 ? G.Masks[i] : G.Masks[i] == 0
-                    ? Rule[i] : Rule[i] & G.Masks[i];
-            return g;
-        }
-    }
-
-    string ClashNew {
-        get {
-            return !Ruled ? "" : string.Join(", ",
-                Enumerable.Range(0, Rule.Length).Where(i => Rule[i] != 0 && G.Masks[i] != 0 && (Rule[i] & G.Masks[i]) == 0)
-                .Select(i => Def.Items[i].Label).ToArray());
         }
     }
 

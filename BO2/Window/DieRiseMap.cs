@@ -121,9 +121,9 @@ public class RiseMap : MapPanel {
 
     void Mid(Graphics g, string t, float x, float y) {
         using (var f = new Font("Segoe UI", 8.5f)) {
-            var z = TextRenderer.MeasureText(g, t, f, Size.Empty, TextFormatFlags.NoPadding);
+            var z = Look.MeasureText(g, t, f, Size.Empty, TextFormatFlags.NoPadding);
             var p = Place(x, y);
-            TextRenderer.DrawText(g, t, f, new Point((int)Math.Round(p.X - z.Width / 2f), (int)Math.Round(p.Y - z.Height / 2f)),
+            Look.DrawText(g, t, f, new Point((int)Math.Round(p.X - z.Width / 2f), (int)Math.Round(p.Y - z.Height / 2f)),
                 Pal.Tx, TextFormatFlags.NoPadding);
         }
     }
@@ -154,9 +154,12 @@ public class RiseMap : MapPanel {
         for (int i = 0; i < 19; i++) {
             var p = W(Rise.Spawns[i][0], Rise.Spawns[i][1]);
             Dot(g, p, 29 * RK, (Marks >> i & 1) == 1 ? Pal.On : Color.FromArgb(88, 96, 114), true);
-            TextRenderer.DrawText(g, (i + 1).ToString(), Font,
+            Look.DrawText(g, (i + 1).ToString(), Font,
                 new Rectangle((int)Math.Round(p.X) - 12, (int)Math.Round(p.Y) - 10, 25, 20), Pal.Tx,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (GroupOf == null || GroupOf[i] < 0) continue;
+            float r = 29 * RK - 1;
+            using (var n = new Pen(SpawnGroup.Colors[GroupOf[i]], 2)) g.DrawEllipse(n, p.X - r, p.Y - r, 2 * r, 2 * r);
         }
         if (Expect >= 0) {
             var p = W(Rise.Spawns[Expect][0], Rise.Spawns[Expect][1]);
@@ -178,7 +181,7 @@ public class RiseMap : MapPanel {
 
     void Say(Graphics g, string t, PointF p, float dx, float dy, Color c, bool bold) {
         using (var f = new Font("Segoe UI", 7.5f, bold ? FontStyle.Bold : FontStyle.Regular))
-            TextRenderer.DrawText(g, t, f, new Point((int)(p.X + dx), (int)(p.Y + dy)), c, TextFormatFlags.NoPadding);
+            Look.DrawText(g, t, f, new Point((int)(p.X + dx), (int)(p.Y + dy)), c, TextFormatFlags.NoPadding);
     }
 
     void Dot(Graphics g, PointF p, float r, Color c, bool full) {
@@ -188,7 +191,7 @@ public class RiseMap : MapPanel {
             using (var n = new Pen(c, 1.5f)) g.DrawEllipse(n, p.X - r, p.Y - r, 2 * r, 2 * r);
     }
 
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void Draw(PaintEventArgs e) {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -220,8 +223,8 @@ public class RiseMap : MapPanel {
             }
     }
 
-    protected override void OnMouseDown(MouseEventArgs e) {
-        if (ShowParts || Fixed) return;
+    protected override void Down(MouseEventArgs e) {
+        if (ShowParts) return;
         int b = 0;
         double bd = 1e9;
         for (int i = 0; i < 19; i++) {
@@ -233,12 +236,16 @@ public class RiseMap : MapPanel {
             }
         }
         if (bd > 26 * 26) return;
+        if (Clicked != null) {
+            Clicked(b);
+            return;
+        }
         Toggle(b);
         if (Changed != null) Changed();
     }
 }
 
-public class TowerPanel : Panel {
+public class TowerPanel : Sheet {
     public string[] Order;
     static readonly float[][] Leg = { new[]{ -16f, 64f }, new[]{ 17f, -63f }, new[]{ 64f, 18f }, new[]{ -63f, -17f } };
 
@@ -247,7 +254,7 @@ public class TowerPanel : Panel {
         BackColor = Pal.Bg;
     }
 
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void Draw(PaintEventArgs e) {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float x0 = 66, y0 = 58;
@@ -259,11 +266,11 @@ public class TowerPanel : Panel {
             using (var b = new SolidBrush(n == 0 ? Pal.On : Color.FromArgb(88, 96, 114)))
                 g.FillEllipse(b, x - 13, y - 13, 26, 26);
             using (var f = new Font("Segoe UI", 11, FontStyle.Bold))
-                TextRenderer.DrawText(g, n < 0 ? Rise.Legs[i].Substring(0, 1) : (n + 1).ToString(), f,
+                Look.DrawText(g, n < 0 ? Rise.Legs[i].Substring(0, 1) : (n + 1).ToString(), f,
                     new Rectangle((int)x - 14, (int)y - 13, 29, 26), Pal.Tx,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
         using (var f = new Font("Segoe UI", 7.5f))
-            TextRenderer.DrawText(g, "Semtex\nwall", f, new Point(100, 86), Pal.Dim, TextFormatFlags.NoPadding);
+            Look.DrawText(g, "Semtex\nwall", f, new Point(100, 86), Pal.Dim, TextFormatFlags.NoPadding);
     }
 }

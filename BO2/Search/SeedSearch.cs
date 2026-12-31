@@ -29,20 +29,22 @@ public partial class Helper {
         ruleMiss = ruleFar = false;
         bool rules = Assuming;
         var plain = saw1;
-        for (int go = rules ? 0 : 1; go < 4 && cands.Count == 0; go += rules ? 1 : 2) {
+        CheckStart(plain);
+        for (int go = rules ? 0 : 1; go < 4 && cands.Count == 0 && !startMiss; go += rules ? 1 : 2) {
             int tk = shift + go / 2;
             ruleMiss = rules && go % 2 == 1;
             if (go % 2 == 1) {
                 saw1 = plain;
-                if (!Entered && !Timed) {
+                if (!Entered && !startUsed) {
                     if (!rules) continue;
                     break;
                 }
             } else {
                 saw1 = plain.Copy();
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 7; i++)
                     if (rule[i] >= 0 && plain.Parts[RulePart[i]] < 0) saw1.Parts[RulePart[i]] = Needs(i);
             }
+            saw1 = WithStart(saw1);
             foreach (int d in Search(saw1, tk, from, to, out beyond))
                 cands.Add(Mk(unchecked(press + (uint)d), tk, tm != null ? tm.Next[d - Timing.Lo] + 1e-12 : 1));
             if (go % 2 == 0 && beyond > 0) ruleFar = Seeds(plain, tk, from, to).Length > 0;
@@ -51,11 +53,11 @@ public partial class Helper {
         if (tot > 0)
             foreach (var c in cands) c.W /= tot;
         cands = cands.OrderByDescending(c => c.W).ToList();
-        if (cands.Count == 0 && (Entered || Timed)) ruleMiss = false;
+        if (cands.Count == 0 && Entered) ruleMiss = false;
         if (Core.DR) {
             ShowSaw();
             ShowExpected();
-        }
+        } else ShowStart();
         ShowOne();
         Show2();
     }
@@ -121,11 +123,15 @@ public partial class Helper {
     // what a found seed still rests on, in a few words
     string Doubt {
         get {
-            if (ruleFar) return "A usual delay fits if your rule isn't true this game.";
+            if (ruleFar) {
+                if (Core.M == 4) return "A usual delay fits if the panel isn't where you assume.";
+                string b = Core.DR ? Blame(from, to) : "";
+                return b == "" ? "A usual delay fits if your rule isn't true this game." : "A usual delay fits without " + b + ".";
+            }
             if (!Found) return "";
-            if (spawnUsed) return SpawnDoubt;
+            if (startUsed) return StartDoubt;
             string m = Missing;
-            return Assuming ? "Rests on your rule. "
+            return Assuming && Core.M == 4 ? "Rests on the panel you assume." + (m == "" ? "" : " Your " + m + " would confirm it.") : Assuming ? "Rests on your rule. "
                 + (m == "" ? "Press These are right to confirm." : "Your " + m + " would confirm it.") : m != ""
                 ? "The only match. Your " + m + " would confirm it." : beyond > 0
                 ? "That delay is unusual for you. Check your marks." : !Ready(Learned(false))
@@ -135,8 +141,7 @@ public partial class Helper {
 
     bool GoodSeed(SeedInfo s) {
         if (Core.DR) return GoodRise(s);
-        int n = s.MaxAmmo + (Extra1 ? 1 : 0);
-        return (ammoT.All(x => x.Sel) || n < 5 && ammoT[n - 1].Sel)
+        return (ammoT.All(x => x.Sel) || ammoT[s.MaxAmmo - 1].Sel)
             && !s.Signs.Any(q => signT[Array.IndexOf(Core.SignNames, q)].Sel);
     }
 }

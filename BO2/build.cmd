@@ -11,7 +11,7 @@ if not exist "%CSC%" (
 if not exist build mkdir build
 "%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /debug- /warn:4 /win32manifest:app.manifest ^
   /reference:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll ^
-  "/out:build\BO2 RNG Tool.exe" Program.cs AssemblyInfo.cs Rolls\*.cs Maps\*.cs Search\*.cs Timer\*.cs Window\*.cs
+  "/out:build\BO2 RNG Tool.exe" Program.cs AssemblyInfo.cs Rolls\*.cs Maps\*.cs Search\*.cs Window\*.cs
 if errorlevel 1 (
   echo The build failed.
   exit /b 1

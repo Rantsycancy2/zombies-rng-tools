@@ -15,7 +15,8 @@ public static class Core {
     public static readonly string[] Droppable = { "Nuke", "Insta-Kill", "Max Ammo", "Double Points" };
 
     // what the first drop can be. The game walks the deck and skips what can't drop then: Carpenter unless 5 windows are open,
-    // Fire Sale until the box has moved, and always the four that zombies never drop
+    // Fire Sale until the box has moved, and always the four that zombies never drop. A skipped one is used up until the next
+    // shuffle, so the order of the usual four stays the same. The page only offers those four; the last two are for older runs
     public static readonly string[] FirstDrops = { "Max Ammo", "Insta-Kill", "Nuke", "Double Points", "Carpenter", "Fire Sale" };
     public static readonly string[] SignNames = { "Lunger", "Consumption", "Bone", "Ground", "Dry" };
     public static readonly string[] MazeNames =
@@ -23,6 +24,9 @@ public static class Core {
     public static readonly int[][] Spawns =
         { new[]{-2413,-758,135}, new[]{-3120,22,309}, new[]{-2384,1,240}, new[]{-2585,-769,125}, new[]{-3062,-582,37},
         new[]{-2854,-774,105}, new[]{-3034,-781,61}, new[]{-3080,-166,300}, new[]{-2385,-579,167}, new[]{-2376,-324,154} };
+    // the start the Buried page takes for granted: spawns 2, 5, 6, 7 and 8, one bit each. Keys: in the order of the marking keys
+    public const int Take = 1 << 1 | 1 << 4 | 1 << 5 | 1 << 6 | 1 << 7;
+    public static readonly int[] KeySpawns = { 1, 7, 4, 6, 5 };
     static readonly int[] SpawnSide = { 2, 1, 1, 2, 2, 2, 2, 1, 1, 1 };
     public static readonly string[] Chars = { "Russman", "Stuhlinger", "Misty", "Marlton" };
 
@@ -36,7 +40,9 @@ public static class Core {
         s.Deck = g.Shuffle(g.Shuffle(Pow));
         s.Maze = g.Shuffle(new[] { 0, 1, 2, 3, 4, 5 });
         int[] k = g.Shuffle(new[] { 4, 3, 2, 1, 0 });
+        // Signs: Richtofen's side. Both sides share the first one of the shuffle
         s.Signs = new[] { SignNames[k[3]], SignNames[k[4]], SignNames[k[0]] };
+        s.Maxis = new[] { SignNames[k[0]], SignNames[k[1]], SignNames[k[2]] };
         s.Vox = g.R(2, 6);
         g.Skip(3);
         s.AfterLoad = new Rng(g);

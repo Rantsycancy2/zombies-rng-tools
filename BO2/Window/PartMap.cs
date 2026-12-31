@@ -8,7 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 
 // where the places of one part are: the ground around them, landmarks with their names, and a number for each place
-public class PartMap : Panel {
+public class PartMap : Sheet {
     readonly MapDef m = MapDef.Cur;
     public Item It;
     public int Mask, Ring, Can;
@@ -33,7 +33,7 @@ public class PartMap : Panel {
 
     PointF P(float x, float y) { return new PointF((x - x0) * k, (y1 - y) * k); }
 
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void Draw(PaintEventArgs e) {
         if (It == null || It.At == null) return;
         Fit();
         var g = e.Graphics;
@@ -56,14 +56,14 @@ public class PartMap : Panel {
                     var p = P(l.Value[0], l.Value[1]);
                     if (p.X < 0 || p.Y < 0 || p.X > Width || p.Y > Height) continue;
                     g.FillRectangle(Brushes.Gray, p.X - 2, p.Y - 2, 4, 4);
-                    var z = TextRenderer.MeasureText(l.Key, f, Size.Empty, TextFormatFlags.NoPadding);
+                    var z = Look.MeasureText(l.Key, f, Size.Empty, TextFormatFlags.NoPadding);
                     foreach (var at in new[] { new PointF(p.X + 5, p.Y - 7), new PointF(p.X - z.Width - 5, p.Y - 7),
                         new PointF(p.X - z.Width / 2, p.Y + 4), new PointF(p.X - z.Width / 2, p.Y - 16) }) {
                         var r = new RectangleF(at, z);
                         if (r.X < 0 || r.Y < 0 || r.Right > Width || r.Bottom > Height || used.Any(u => u.IntersectsWith(r)))
                             continue;
                         used.Add(r);
-                        TextRenderer.DrawText(g, l.Key, f, Point.Round(at), Pal.Dim, TextFormatFlags.NoPadding);
+                        Look.DrawText(g, l.Key, f, Point.Round(at), Pal.Dim, TextFormatFlags.NoPadding);
                         break;
                     }
                 }
@@ -74,15 +74,15 @@ public class PartMap : Panel {
                         g.FillEllipse(b, p.X - 10, p.Y - 10, 20, 20);
                     if ((Ring >> i & 1) == 1)
                         using (var n = new Pen(Pal.Guess, 3)) g.DrawEllipse(n, p.X - 11, p.Y - 11, 22, 22);
-                    TextRenderer.DrawText(g, "" + (i + 1), num,
+                    Look.DrawText(g, "" + (i + 1), num,
                         new Rectangle((int)Math.Round(p.X) - 12, (int)Math.Round(p.Y) - 10, 25, 20), Pal.Tx,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }
-                TextRenderer.DrawText(g, "north is up", f, new Point(4, Height - 15), Pal.Dim, TextFormatFlags.NoPadding);
+                Look.DrawText(g, "north is up", f, new Point(4, Height - 15), Pal.Dim, TextFormatFlags.NoPadding);
             }
     }
 
-    protected override void OnMouseDown(MouseEventArgs e) {
+    protected override void Down(MouseEventArgs e) {
         if (It == null || It.At == null) return;
         Fit();
         int b = -1;
@@ -101,7 +101,7 @@ public class PartMap : Panel {
 }
 
 // the lines of "This seed"; a click opens the place on the map
-public class ListPanel : Panel {
+public class ListPanel : Sheet {
     public class Line {
         public string A, B;
         public Color C;
@@ -119,7 +119,7 @@ public class ListPanel : Panel {
 
     float H { get { return Math.Min(20f, Height / (Lines.Count(x => !x.Gap) + 0.35f * Lines.Count(x => x.Gap) + 0.01f)); } }
 
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void Draw(PaintEventArgs e) {
         float y = 0, h = H;
         using (var f = new Font("Segoe UI", 9f))
             foreach (var l in Lines) {
@@ -128,10 +128,10 @@ public class ListPanel : Panel {
                     continue;
                 }
                 var ff = TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
-                TextRenderer.DrawText(e.Graphics, l.A, f, new Rectangle(0, (int)y, 94, (int)h), Pal.Dim, ff);
-                using (var s = new Font("Segoe UI", TextRenderer.MeasureText(l.B, f, Size.Empty, ff).Width > Width - 97 ? 8f
+                Look.DrawText(e.Graphics, l.A, f, new Rectangle(0, (int)y, 94, (int)h), Pal.Dim, ff);
+                using (var s = new Font("Segoe UI", Look.MeasureText(l.B, f, Size.Empty, ff).Width > Width - 97 ? 8f
                     : 9f))
-                    TextRenderer.DrawText(e.Graphics, l.B, s, new Rectangle(96, (int)y, Width - 96, (int)h), l.C, ff);
+                    Look.DrawText(e.Graphics, l.B, s, new Rectangle(96, (int)y, Width - 96, (int)h), l.C, ff);
                 y += h;
             }
     }
@@ -145,9 +145,9 @@ public class ListPanel : Panel {
         return -1;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) { Cursor = Hit(e.Y) >= 0 ? Cursors.Hand : Cursors.Default; }
+    protected override void Move2(MouseEventArgs e) { Cursor = Hit(e.Y) >= 0 ? Cursors.Hand : Cursors.Default; }
 
-    protected override void OnMouseDown(MouseEventArgs e) {
+    protected override void Down(MouseEventArgs e) {
         int i = Hit(e.Y);
         if (i >= 0 && Open != null) Open(i);
     }

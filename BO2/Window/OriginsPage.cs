@@ -7,52 +7,35 @@ using System.Linq;
 using System.Windows.Forms;
 
 public partial class Helper {
-    Place Put(Control p, int item, int v, string t, int x, int y, int w, int h) {
-        var s = new Place { Item = item, V = v, Text = t, Soft = Def.Items[item].Has('u') };
-        s.SetBounds(x, y, w, h);
-        p.Controls.Add(s);
-        s.MouseDown += (o, e) => ClickPlace(s, e.Button == MouseButtons.Right);
-        places.Add(s);
-        return s;
-    }
-
-    static string PlaceText(Item it, int v) {
-        string l = Nice(it.Long[v]);
-        return char.ToUpper(l[0]) + l.Substring(1);
-    }
-
     void OriginsPage() {
         var m = Def;
         places.Clear();
         var a = Card(12, 300, "1.  Restart", 120);
         MapKey(a, 142);
-        TimerSwitch(a, 176);
+        lRestart.Width = 158;
+        tBack2 = T(a, "Not a restart", 176, 71, 110, 26, NotOne);
         lKeys = L(a, "", 14, 100, 272, 47, 8.5f, Pal.Dim, false);
-        tBack2 = T(a, "Not a restart", 14, 149, 134, 22, NotOne);
-        tClear = T(a, "Clear marks", 152, 149, 134, 22, ClearAll);
-        Who(a, 178, 134, 30);
-        sameC = C(a, new[] { "Ask every time" }.Concat(m.People.Select(x => "Always " + x)).ToArray(), 152, 173, 134);
-        sameC.Font = new Font("Segoe UI", 8.25f);
-        sameC.BringToFront();
-        sameC.SelectedIndexChanged += delegate {
-            if (filling || loading) return;
-            always = sameC.SelectedIndex - 1;
-            Save();
-            if (hasPress && chr < 0 && always >= 0) {
-                chr = always;
-                One(chT, chr);
-                Marked();
-            }
-        };
-        L(a, "Where did you spawn?  (arrow = where you look)", 14, 264, 280, 18, 9, Pal.Dim, false);
+        tClear = T(a, "Clear marks", 152, 147, 134, 19, ClearAll);
+        tClear.Font = new Font("Segoe UI", 8.25f);
+        tClear.BringToFront();
+        Who(a, 148, 134, 30);
+        L(a, "Fill in after every restart", 14, 230, 272, 15, 8.25f, Pal.Dim, false);
+        alwaysT = new Tog[5];
+        int[] ax = { 14, 62, 121, 176, 240 }, aw = { 46, 57, 53, 62, 46 };
+        for (int i = 0; i < 5; i++) {
+            int q = i - 1;
+            alwaysT[i] = T(a, i == 0 ? "Ask me" : m.People[q], ax[i], 246, aw[i], 20, delegate { SetAlways(q); });
+            alwaysT[i].Font = new Font("Segoe UI", 7.5f);
+        }
+        L(a, "Where did you spawn?  (arrow = where you look)", 14, 280, 280, 18, 9, Pal.Dim, false);
         map = new SpawnMap();
-        map.SetBounds(14, 283, 272, 150);
+        map.SetBounds(14, 300, 272, 190);
         map.Changed = Marked;
         a.Controls.Add(map);
         sideT = new Tog[4];
         for (int i = 0; i < 4; i++) {
             int q = i;
-            sideT[i] = T(a, Sides[i], 14 + 138 * (i % 2), 437 + 25 * (i / 2), 134, 22, delegate {
+            sideT[i] = T(a, Sides[i], 14 + 138 * (i % 2), 495 + 27 * (i / 2), 134, 24, delegate {
                 map.Marks = map.Marks == 3 << 2 * q ? 0 : 3 << 2 * q;
                 map.Pick = -1;
                 map.Invalidate();
@@ -60,113 +43,122 @@ public partial class Helper {
             });
             sideT[i].Font = new Font("Segoe UI", 7.75f);
         }
-        lVerdict = L(a, "", 14, 492, 272, 36, 13, Pal.Tx, true);
-        lVerdict.TextAlign = ContentAlignment.MiddleCenter;
-        lVerdict.BackColor = Pal.Btn;
-        lNote = L(a, "", 14, 531, 272, 32, 8.5f, orange, false);
-        lFit = L(a, "", 14, 564, 272, 32, 8.5f, Pal.Tx, false);
-        Expects(a, 14, 594, 272, true);
+        Expects(a, 14, 562, 272);
         lExp.Width = lPair.Width = 168;
         lPair.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
         lOther.Height = 30;
-        tYes.SetBounds(184, 598, 102, 28);
+        tYes.SetBounds(184, 566, 102, 28);
         tYes.Text = "Yes, I got that";
         tYes.BringToFront();
         key.BringToFront();
         lSeed = L(a, "", 14, 0, 0, 0, 8, Pal.Dim, false);
-        var b = Card(324, 650, "2.  Where is everything?", 210);
-        var hint = L(b, "Click: here.   Right-click: not here.   Orange: less certain.", 228, 15, 408, 18, 8.5f, Pal.Dim, false);
-        hint.TextAlign = ContentAlignment.TopRight;
-        L(b, "SEEN EARLY: MARK THESE", 14, 36, 300, 15, 8, orange, true);
-        L(b, "THE REST: THE TOOL TELLS YOU, OR MARK WHAT YOU SEE", 14, 153, 420, 15, 8, orange, true);
-        for (int r = 0; r < Rows15.Length; r++) {
-            int id = m.Find(Rows15[r]), y = (r < 3 ? 53 : 74) + 32 * r, all = m.Allowed(id);
-            var it = m.Items[id];
-            L(b, it.Label, 14, y + 6, 95, 18, 8.75f, Pal.Tx, false);
-            var on = Enumerable.Range(0, it.Short.Length).Where(v => (all >> v & 1) == 1).ToArray();
-            int w = on.Length == 3 ? 174 : 263;
-            for (int k = 0; k < on.Length; k++) Put(b, id, on[k], PlaceText(it, on[k]), 110 + (w + 3) * k, y, w, 29);
-        }
-        L(b, "Fire torches", 14, 560, 92, 18, 8.75f, Pal.Tx, false);
-        var tor = new[] { "torch1", "torch3", "torch4" };
-        for (int i = 0; i < 3; i++)
-            for (int v = 0; v < 2; v++) {
-                int id = m.Find(tor[i]);
-                var s = Put(b, id, v, (i == 0 ? "1: " : i == 1 ? "3: " : "4: ")
-                    + m.Items[id].Short[v].Replace("W of the 1500 door", "W of 1500"), 110 + 177 * i + 88 * v, 555, 85, 27);
-                s.Slim = true;
-                s.Font = new Font("Segoe UI", 7.75f);
-            }
-        L(b, "Weather", 14, 600, 92, 18, 8.75f, Pal.Tx, false);
-        L(b, "First snow", 110, 584, 126, 14, 7.5f, Pal.Dim, false);
-        int sn = m.Find("snow");
-        for (int k = 0; k < 2; k++) Put(b, sn, 1 - k, "Round " + (3 + k), 110 + 64 * k, 599, 61, 20).Slim = true;
-        for (int r = 5; r < 10; r++) {
-            int x = 246 + 79 * (r - 5), id = m.Find("r" + r);
-            L(b, "Round " + r, x, 584, 74, 14, 7.5f, Pal.Dim, false);
-            for (int v = 0; v < 2; v++) {
-                var s = Put(b, id, v, v == 0 ? "Rain" : "Clear", x + 37 * v, 599, 35, 20);
-                s.Slim = true;
-                s.Font = new Font("Segoe UI", 7.5f);
-            }
-        }
-        L(b, "Marking keys", 14, 635, 92, 18, 8.75f, Pal.Tx, false);
-        markBox = new ComboBox[4];
-        filling = true;
-        for (int i = 0; i < 4; i++) {
-            int q = i;
-            markBox[i] = C(b, KeyNames, 110 + 74 * i, 631, 70);
-            markBox[i].Font = new Font("Segoe UI", 8.25f);
-            markBox[i].DropDownHeight = 420;
-            markBox[i].DropDownWidth = 90;
-            markBox[i].SelectedIndexChanged += delegate {
-                if (!filling && !loading)
-                    SetMark(q, markBox[q].SelectedIndex == 0 ? 0 : Keys2[markBox[q].SelectedIndex - 1].Item2);
-            };
-        }
-        filling = false;
-        // otherwise a marking key pressed on this window would change the list used last
-        foreach (var c in markBox.Concat(new[] { key, sameC }))
-            c.DropDownClosed += delegate { try { BeginInvoke((Action)(() => ActiveControl = null)); } catch { } };
-        T(b, "Order", 408, 631, 62, 24, delegate {
-            using (var f = new OrderBox(Normal, steps, StepName, x => { steps = x; Save(); ShowKeys(); })) {
-                f.TopMost = TopMost;
-                f.ShowDialog(this);
-            }
-        });
-        top = T(b, "Stay on top", 526, 631, 110, 24, delegate {
-            top.Set(!top.Sel);
-            TopMost = top.Sel;
-        });
-        var p = Card(986, 342, "3.  What you get", 145);
+        MarkRows(Card(324, 500, "2.  Your marks", 130));
+        var p = Card(836, 342, "3.  What you get", 145);
         Unproven(p, 166);
-        lSnow = L(p, "", 12, 38, 318, 34, 13, Pal.Tx, true);
-        lSnow.TextAlign = ContentAlignment.MiddleCenter;
-        lSnow.BackColor = Pal.Btn;
-        board = new BoardMap { Sure = i => One1(saw.Marks[i]), Best = Best1, Open = i => saw.Marks[i] == 0 ? Def.Allowed(i)
-            : saw.Marks[i] };
-        board.SetBounds(12, 78, 318, 250);
-        p.Controls.Add(board);
-        lWhat = L(p, "", 14, 334, 316, 92, 8.75f, Pal.Tx, false);
-        tDrop = T(p, "", 12, 430, 157, 24, delegate { OpenPick(Def.DropItem, 0); });
-        tDrop.Font = new Font("Segoe UI", 8.5f);
-        T(p, "My restart rule", 173, 430, 157, 24, OpenRule).Font = new Font("Segoe UI", 8.5f);
-        lRule = L(p, "", 14, 457, 316, 16, 8.5f, Pal.Dim, false);
+        lVerdict = L(p, "", 14, 38, 314, 36, 13, Pal.Tx, true);
+        lVerdict.TextAlign = ContentAlignment.MiddleCenter;
+        lVerdict.BackColor = Pal.Btn;
+        lNote = L(p, "", 14, 78, 316, 32, 8.5f, orange, false);
+        lFit = L(p, "", 14, 111, 316, 32, 8.5f, Pal.Tx, false);
+        goalL = new Label[Goals.Length];
+        for (int i = 0, y = 148; i < Goals.Length; i++) {
+            int h = Goals[i].Two ? 37 : 22;
+            L(p, Goals[i].Name, 14, y + 2, 98, h - 2, 8.75f, Pal.Dim, false);
+            goalL[i] = L(p, "", 112, y, 226, h, 9.25f, Pal.Tx, true);
+            y += h;
+        }
+        lWhat = L(p, "", 14, 304, 316, 64, 8.5f, Pal.Tx, false);
+        T(p, "My restart rule", 12, 376, 157, 24, OpenRule).Font = new Font("Segoe UI", 8.5f);
+        lRule = L(p, "", 14, 404, 316, 16, 8.5f, Pal.Dim, false);
         lRule.AutoEllipsis = true;
-        RuleButtons(p, 12, 474, 157, 20);
-        tAdd = T(p, "Add run to calibration", 12, 499, 190, 26, SaveCal);
+        RuleButtons(p, 12, 422, 157, 20);
+        tAdd = T(p, "Add run to calibration", 12, 454, 190, 26, SaveCal);
         tAdd.BackColor = Pal.Good;
-        tUndo = T(p, UndoText, 206, 499, 124, 26, Undo);
-        lOne = L(p, "", 14, 528, 316, 46, 8.25f, Pal.Tx, false);
-        lDelay = L(p, "", 14, 575, 316, 46, 8.25f, Pal.Tx, false);
-        lCal = L(p, "", 14, 622, 316, 16, 8.25f, orange, false);
+        tUndo = T(p, UndoText, 206, 454, 124, 26, Undo);
+        lOne = L(p, "", 14, 485, 316, 46, 8.25f, Pal.Tx, false);
+        lDelay = L(p, "", 14, 534, 316, 46, 8.25f, Pal.Tx, false);
+        lCal = L(p, "", 14, 583, 316, 16, 8.25f, orange, false);
         lCal.AutoEllipsis = true;
-        T(p, "Forget delay (all maps)", 12, 639, 150, 21, delegate {
+        T(p, "Forget delay (all maps)", 12, 604, 150, 21, delegate {
             Forget();
             Tell("Forgot every added run, for all maps.");
         }).Font = new Font("Segoe UI", 8f);
+        top = T(p, "Stay on top", 220, 634, 110, 24, delegate {
+            top.Set(!top.Sel);
+            TopMost = top.Sel;
+        });
         RulePanel(p, 4, 36, 334, 624);
         Picker(p, 4, 36, 334, 624);
+    }
+
+    // what the page is for, on top of the third card. Two: may need a second line
+    class Goal {
+        public string Name;
+        public string[] Keys;
+        public bool Two;
+    }
+
+    static readonly Goal[] Goals = {
+        new Goal { Name = "Master record", Keys = new[] { "master" } },
+        new Goal { Name = "Fire torches\n(any order)", Keys = new[] { "torch1", "torch3", "torch4" }, Two = true },
+        new Goal { Name = "Fire record", Keys = new[] { "fire" } },
+        new Goal { Name = "Wind record", Keys = new[] { "wind" } },
+        new Goal { Name = "Lightning record", Keys = new[] { "bolt" } },
+        new Goal { Name = "Wind ring hits", Keys = new[] { "ring1", "ring2", "ring3", "ring4" } }
+    };
+    Label[] goalL;
+
+    // the names in an answer, cut to "most" letters each
+    static string GoalText(Goal g, Out o, int most = 99) {
+        Func<string, string> cut = x => x.Length <= most ? x : x.Substring(0, most).TrimEnd() + "...";
+        var v = g.Keys.Select(k => o.Val[Def.Find(k)]).ToArray();
+        if (g.Keys.Length == 1) {
+            string l = Def.Items[Def.Find(g.Keys[0])].Long[v[0]];
+            return cut(char.ToUpper(l[0]) + l.Substring(1));
+        }
+        // the smallest ring first
+        if (g.Keys.Length == 4) return string.Join(" - ", v.Select(x => "" + (3 - x)).ToArray()) + ", small to large";
+        var t = g.Keys.Select((k, i) => {
+            var it = Def.Items[Def.Find(k)];
+            return cut(it.Renamed(v[i]) ? it.Short[v[i]] : it.Short[v[i]].Replace(",", "")).Replace(' ', '\u00a0');
+        }).ToList();
+        t.Insert(1, "4\u00a0middle");
+        return string.Join(", ", t.ToArray());
+    }
+
+    // your own names can be longer than the line: then they are cut, so that the chance behind them still shows
+    static string GoalFit(Label l, Goal g, Out o, string tail) {
+        var f = Look.PlainFont(l);
+        var room = Look.Plain(l).Size;
+        for (int most = 40; ; most--) {
+            string s = GoalText(g, o, most) + tail;
+            var z = TextRenderer.MeasureText(s, f, new Size(room.Width - 6, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            if (most < 6 || z.Width <= room.Width - 6 && z.Height <= room.Height + 1) return s;
+        }
+    }
+
+    // a sure answer is green, a guess orange with its chance, and under 60 % it says so
+    void ShowGoals(bool known) {
+        for (int i = 0; i < Goals.Length; i++) {
+            var g = Goals[i];
+            var a = known ? Answers(o => ValsOf(o, g.Keys)) : null;
+            double p = known ? a[0].Value : 0;
+            goalL[i].ForeColor = p > 0.9 ? Color.FromArgb(94, 200, 150) : p >= 0.6 ? orange : Pal.Dim;
+            goalL[i].Text = !known ? "-" : p < 0.6 ? "Not sure yet, mark box or drop"
+                : GoalFit(goalL[i], g, a[0].Key, p > 0.99 ? "" : "  " + Pc2(p));
+            Hint(goalL[i], p < 0.6 ? "" : GoalText(g, a[0].Key));
+        }
+    }
+
+    // who you are on every restart, -1 = ask
+    void SetAlways(int who) {
+        always = who;
+        Save();
+        ShowKeyBoxes();
+        if (!hasPress || chr >= 0 || always < 0) return;
+        chr = always;
+        One(chT, chr);
+        Marked();
     }
 
     static int One1(int mask) {
@@ -242,6 +234,8 @@ public partial class Helper {
         }
         press = w.Press;
         saw = w.Saw;
+        // a mark you have taken off the page since then
+        foreach (var k in MarkKeys.Except(marks)) saw.Marks[Def.Find(k)] = 0;
         chr = w.Chr;
         map.Marks = w.Marks;
         map.Pick = One1(w.Marks);
@@ -252,7 +246,7 @@ public partial class Helper {
     }
 
     void ShowBoard() {
-        if (Core.M != 2 || Timed || lSnow == null) return;
+        if (Core.M != 2 || lWhat == null) return;
         var m = Def;
         bool known = hasPress && pool.Count > 0, one = Found;
         var odds = new Dictionary<int, double[]>();
@@ -267,38 +261,23 @@ public partial class Helper {
             s.Pick = known && one && o[s.V] >= 0.5 && o[s.V] == o.Max();
             if (!old.Equals(new { s.Mark, s.Known, s.P, s.Pick })) s.Invalidate();
         }
-        int sn = m.Find("snow");
-        var w = Odds2(sn);
-        int mine = One1(saw.Marks[sn]);
-        double p3 = mine == 1 ? 1 : mine == 0 ? 0 : w[1], best = Math.Max(p3, 1 - p3);
-        lSnow.Text = !hasPress || pool.Count == 0 && mine < 0 ? "Snow: round 3 or 4" : best < 0.6
-            ? "Snow: round 3 or 4, not sure yet" : "Snow: round " + (p3 > 0.5 ? 3 : 4)
-            + (mine >= 0 ? "" : "   (" + Pc2(best) + ")");
-        lSnow.BackColor = hasPress && best > 0.85 && (pool.Count > 0 || mine >= 0) ? Pal.Good : Pal.Btn;
+        ShowGoals(known);
         if (!known)
-            lWhat.Text = "Green dots will show the likeliest places, blue dots what you marked.";
+            lWhat.Text = "Your drops and the way of the box show here after a restart.";
         else {
             var d = Answers(o => string.Join(", ",
                 o.Deck.Where(x => m.May[x] != '-').Select(x => m.May[x] == '?' ? "(" + Brief(m.Deck[x]) + ")" : Brief(m.Deck[x]))
                 .ToArray()));
             var r = Answers(o => string.Join(",", new[] { o.Val[m.BoxItem] }.Concat(m.After(o)).Select(x => "" + x).ToArray()));
-            var g = Answers(o => ValsOf(o, "ring1", "ring2", "ring3", "ring4"));
             Func<double, string> pc = v => one && v > 0.99 ? "" : "  (" + Pc2(v) + ")";
             lWhat.Text = "Drops: " + string.Join(", ",
                 d[0].Key.Deck.Where(x => m.May[x] != '-')
                 .Select(x => m.May[x] == '?' ? "(" + Brief(m.Deck[x]) + ")" : Brief(m.Deck[x])).ToArray()) + pc(d[0].Value)
                 + "\nBox: " + string.Join(", then ",
                 new[] { r[0].Key.Val[m.BoxItem] }.Concat(m.After(r[0].Key)).Take(4).Select(x => m.Items[m.BoxItem].Short[x])
-                .ToArray()) + pc(r[0].Value) + "\nWind Staff rings, hits needed from the smallest: "
-                + string.Join(", ", new[] { "ring1", "ring2", "ring3", "ring4" }.Select(k => "" + (3 - g[0].Key.Val[m.Find(k)]))
-                .ToArray()) + pc(g[0].Value);
+                .ToArray()) + pc(r[0].Value);
         }
-        int dr = saw.Marks[m.DropItem];
-        tDrop.Text = Cut(tDrop, "First drop: "
-            + (dr == 0 ? "not seen" : MaskText(m.Items[m.DropItem], dr, m.Allowed(m.DropItem))));
-        tDrop.Set(dr != 0);
         tBack2.Enabled = tClear.Enabled = hasPress;
-        board.Invalidate();
         ShowKeys();
     }
 }

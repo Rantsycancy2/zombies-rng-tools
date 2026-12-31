@@ -6,21 +6,31 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
-// Origins, Mob of the Dead and TranZit: everything the tool knows about them, one block for each map. NOT CHECKED IN THE
-// GAME YET, worked out from the map scripts.
-// map    name in the settings file | name on screen | 1 once the check runs have confirmed it
+// Origins, Mob of the Dead and TranZit: everything the tool knows about them, one block for each map, worked out from the
+// map scripts. All three have been compared with real loads.
+// map    name in the settings file | name on screen | 1 once its runs may teach the other maps | what the page says about it
+// assume the spawns and places that are taken for granted until you say otherwise: spawn numbers | item place
 // join   what the two possible join timings add: rolls before the spawn, frames before the later parts
 // floor  the ground for the little map: 64 unit squares. pane: which stretch the spawn map shows. spawn: x y facing side, in the
 // game's order. mark: landmarks
 // deck   the power-ups; ? = can't always drop, - = never dropped by a zombie
 // item   key | label | flags | places, each "x y:short name:long name" or just a name. A ? at the end = the name is a guess from
 // the coordinates
-//        q quick entry, m can be marked, r can be a restart rule, u less certain, s left out of the timer's lists, h fixed, n a
-//        number that starts at the one after it
+//        q quick entry, m can be marked, r can be a restart rule, u less certain, s of little use, h fixed, n a
+//        number that starts at the one after it, f first drop: leaves out what can't always drop
 // start  the box places it can start at. ask: a yes or no question instead of all places. row: the lines of the "This seed" list;
 // > = what comes after it
 // roll   the rolls in order. "to 57": the next one is roll 57 after the seed. pick = one of the item's places. For a shift,
 // change the number after "to" (or after "sounds" and "wobble", in frames)
+// body   for every spawn: how many rolls the shuffle takes when your body is placed (one for each path point near it), / the
+// frame of the wobble it comes before (20 frames a second, 0 = you get control). A second frame = it can come then too. ? = an
+// estimate
+// door   opening the first door before the key is picked takes rolls as well: the chance for every spawn in percent, how many
+// rolls, then the frames it can happen at, each with its share. Without this line only "body" counts
+// first  the first door open before the body comes: how many rolls the body then takes at every spawn (0 = not measured, -1 = can't
+// happen) / the frame of the door / the frame of the body, and the share in percent of the main case below, among loads with an early door
+// main   what the page takes for granted about the first door, for every spawn. 0 = nothing (shut until the key is picked),
+// 1 = opened after your body appears, in the first second, 2 = opened before your body appears. Change a number to change it
 // Keep the order of the places when you correct one: saved runs point to them by number
 public static class NewMaps {
     public const string Data = OriginsData.Data + MobData.Data + TranZitData.Data;
@@ -28,9 +38,11 @@ public static class NewMaps {
 
 // what one seed gives on one of the new maps
 public class Out {
-    // Join: which of the map's two join timings. Can: one bit for every power-up that could drop first
+    // Join: which of the map's two join timings, or which way the body and the door came (0 = as usual). Can: one bit for every power-up that could drop first
     public int Join, Spawn, Char, Can;
     public int[] Box, Deck, Val, Due = new int[4];
+    // where the rolls stood before the body came
+    public uint Mid;
 
     public Out(MapDef m) {
         Box = new int[Math.Max(m.Boxes, 1)];
@@ -47,6 +59,22 @@ public class Item {
     public int Base;
     public string[] Ask;
     public int AskAt;
+    // the names from the map's text block, while Short and Long can hold your own
+    public string[] FirstShort, FirstLong;
+    public bool Renamed(int i) { return Short[i] != FirstShort[i] || Long[i] != FirstLong[i]; }
+
+    // "" = the first name again
+    public void Name1(int i, string own) {
+        Short[i] = own == "" ? FirstShort[i] : own;
+        Long[i] = own == "" ? FirstLong[i] : own;
+    }
+
+    // the name two places would share, or null
+    public static string Twice(Item n, string[] own) {
+        var all = own.Select((x, i) => (x == "" ? n.FirstShort[i] : x).TrimEnd('?').Trim()).ToArray();
+        return all.GroupBy(x => x.ToLower()).Where(g => g.Count() > 1).Select(g => g.First()).FirstOrDefault();
+    }
+
     public bool Has(char f) { return Flags.IndexOf(f) >= 0; }
     public int All { get { return (1 << Short.Length) - 1; } }
     public string Name(int v) { return Has('n') ? (Base + v).ToString() : v < 0 ? "" : Long[v]; }
@@ -60,7 +88,25 @@ public class Row {
 }
 
 public partial class MapDef {
-    public string File, Name;
+    public string File, Name, Note = "Not checked in the game yet";
+    // what is taken for granted: one bit for each spawn, and for each place of every item
+    public int Take;
+    public int[] TakeMarks, Body, BodyAt;
+    public int Unsure;
+    // Vary: the chance in percent, for every spawn, that the first door is opened early. Ways: 1 = the body comes at its second
+    // moment, the frame of the door (-1 = shut), share
+    public int[] Vary, BodyOr;
+    public int DoorRolls;
+    const double Late = 0.15;
+    // FirstBody: the rolls for the body once the door is open. FirstWay: the way that stands for it, -1 = none
+    public int[] FirstBody;
+    public int FirstWay = -1;
+    double mainShare;
+    int[] firstDoor, firstAt;
+    // the case taken for granted at every spawn
+    public int[] MainCase;
+    public int[][] Ways;
+    int split = -1, early;
     public bool Checked;
     public string[] People;
     public int[] JoinRolls, JoinFrames;
@@ -70,17 +116,19 @@ public partial class MapDef {
         Marks = new List<KeyValuePair<string, int[]>>();
     public string[] Deck;
     public char[] May;
+    bool sureDrop; // a power-up that can't always drop is never taken for the first one
     public List<Item> Items = new List<Item>();
     public List<Row> Rows = new List<Row>();
-    public int Boxes, BoxItem = -1, DropItem = -1;
+    public int Boxes, BoxItem = -1, DropItem = -1, Drop2 = -1;
     public int[] Starts;
     public string Floor;
     bool[] cells;
     public int FX, FY, FW, FH;
     readonly List<int[]> ops = new List<int[]>();
     int spawnAt;
+    string[] assume;
     readonly List<string> rolls = new List<string>();
-    public bool Moves { get { return JoinFrames.Any(x => x != 0); } }
+    public bool Moves { get { return Vary != null || JoinFrames.Any(x => x != 0); } }
     public int Joins { get { return JoinRolls.Length; } }
     public static readonly MapDef[] All = Load();
     public static MapDef Cur { get { return All[Core.M]; } }
@@ -97,10 +145,38 @@ public partial class MapDef {
             var q = rest.Split('|');
             if (w == "map") {
                 m = new MapDef { File = q[0], Name = q[1], Checked = q[2] == "1" };
+                if (q.Length > 3) m.Note = q[3];
                 res.Add(m);
             } else if (w == "people")
                 m.People = q;
-            else if (w == "join") {
+            else if (w == "assume")
+                m.assume = q;
+            else if (w == "body") {
+                var b = rest.Split(' ');
+                m.Body = b.Select(x => int.Parse(x.Split('/')[0])).ToArray();
+                m.BodyAt = b.Select(x => int.Parse(x.Split('/')[1].TrimEnd('?'))).ToArray();
+                m.BodyOr = b.Select(x => x.Split('/')).Select(x => x.Length < 3 ? -1 : int.Parse(x[2])).ToArray();
+                m.Unsure = b.Select((x, i) => x.EndsWith("?") ? 1 << i : 0).Sum();
+            }
+            else if (w == "door") {
+                m.Vary = Num(q[0]);
+                m.DoorRolls = int.Parse(q[1]);
+                m.Ways = new[] { new[] { -1, 100 } }.Concat(q.Skip(2).Select(Num))
+                    .SelectMany(x => new[] { new[] { 0, x[0], x[1] }, new[] { 1, x[0], x[1] } }).ToArray();
+                if (m.Ways.Sum(x => x[2]) != 400 || m.Vary.Length != m.Body.Length) throw new Exception("map data: " + l);
+                m.JoinRolls = m.JoinFrames = new int[m.Ways.Length];
+            } else if (w == "first") {
+                var f = q[0].Split(' ').Select(x => x.Split('/').Select(int.Parse).ToArray()).ToArray();
+                m.FirstBody = f.Select(x => x[0]).ToArray();
+                m.firstDoor = f.Select(x => x.Length < 3 ? 0 : x[1]).ToArray();
+                m.firstAt = f.Select(x => x.Length < 3 ? 0 : x[2]).ToArray();
+                m.mainShare = int.Parse(q[1]) / 100.0;
+                m.FirstWay = m.Ways.Length;
+                m.Ways = m.Ways.Concat(new[] { new[] { 0, 0, 0 } }).ToArray();
+                m.JoinRolls = m.JoinFrames = new int[m.Ways.Length];
+            } else if (w == "main") {
+                m.MainCase = Num(q[0]);
+            } else if (w == "join") {
                 m.JoinRolls = q.Select(x => Num(x)[0]).ToArray();
                 m.JoinFrames = q.Select(x => Num(x)[1]).ToArray();
             } else if (w == "pane")
@@ -120,14 +196,20 @@ public partial class MapDef {
                 var i = new Item { Key = q[0], Label = q[1], Flags = q[2] };
                 if (i.Has('n')) i.Base = int.Parse(q[2].Substring(q[2].IndexOf('n') + 1));
                 var o = q.Skip(3).Select(x => x.Split(':')).ToArray();
-                if (i.Key == "drop") {
-                    m.DropItem = m.Items.Count;
-                    o = Enumerable.Range(0, m.Deck.Length).Where(k => m.May[k] != '-').Select(k => new[] { m.Deck[k] }).ToArray();
+                if (i.Key == "drop" || i.Key == "drop2") {
+                    if (i.Key == "drop")
+                        m.DropItem = m.Items.Count;
+                    else
+                        m.Drop2 = m.Items.Count;
+                    m.sureDrop = i.Has('f');
+                    o = Enumerable.Range(0, m.Deck.Length).Where(k => m.CanLead(k)).Select(k => new[] { m.Deck[k] }).ToArray();
                 }
                 bool at = o.Length > 0 && o[0].Length > 1;
                 i.At = at ? o.Select(x => Num(x[0])).ToArray() : null;
                 i.Short = o.Select(x => x[at ? 1 : 0]).ToArray();
                 i.Long = o.Select(x => x[x.Length - 1]).ToArray();
+                i.FirstShort = (string[])i.Short.Clone();
+                i.FirstLong = (string[])i.Long.Clone();
                 if (i.Key == "box") {
                     m.BoxItem = m.Items.Count;
                     m.Boxes = o.Length;
@@ -159,6 +241,13 @@ public partial class MapDef {
         foreach (var x in res)
             if (x != null)
                 foreach (var r in x.rolls) x.Compile(r);
+        foreach (var x in res)
+            if (x != null) {
+                x.TakeMarks = new int[x.Items.Count];
+                if (x.assume == null) continue;
+                x.Take = Num(x.assume[0]).Sum(k => 1 << k - 1);
+                foreach (var r in x.assume.Skip(1)) x.TakeMarks[Must(x, r.Split(' ')[0])] = 1 << int.Parse(r.Split(' ')[1]);
+            }
         return res.ToArray();
     }
 
@@ -227,6 +316,11 @@ public partial class MapDef {
                 ops.Add(new[] { 8, it(), n(2) }.Concat(q[3].Select(c => c - '0')).ToArray());
                 break;
             case "wobble":
+                split = ops.Count;
+                foreach (var p in ops)
+                    if (p[0] == 4 || p[0] == 5) early |= 1 << p[1];
+                early |= 1 << BoxItem | 1 << DropItem;
+                if (Drop2 >= 0) early |= 1 << Drop2;
                 ops.Add(new[] { 9, n(1), n(2), n(3), n(4) });
                 break;
             case "nixie":
@@ -275,12 +369,29 @@ public partial class MapDef {
     }
 
     // everything else, following the "roll" lines
-    public void Rest(uint T, int join, Out o) {
+    public void Rest(uint T, int join, Out o) { Rolls(T, join, o, 0); }
+
+    // the walkable squares, with one-square holes closed so that the ground reads as rooms and not as dots. For drawing only
+    public bool Floor2(int x, int y) {
+        return Ground(x, y) || Ground(x - 1, y) && Ground(x + 1, y) || Ground(x, y - 1) && Ground(x, y + 1)
+            || Ground(x - 1, y - 1) && Ground(x + 1, y + 1) || Ground(x - 1, y + 1) && Ground(x + 1, y - 1);
+    }
+
+    // the same seed with the body or the door coming another way: only what comes after it is rolled again
+    void Again(uint T, int join, Out o) {
+        if (Vary == null)
+            Rolls(T, join, o, 0);
+        else
+            Rolls(o.Mid, join, o, split);
+    }
+
+    void Rolls(uint T, int join, Out o, int first) {
         uint s = T;
         int f = JoinFrames[join];
         int[] v = o.Val, due = o.Due;
         int used1 = 0, used2 = 0;
-        foreach (var p in ops)
+        for (int at0 = first; at0 < ops.Count; at0++) {
+            var p = ops[at0];
             switch (p[0]) {
                 case 0:
                     s = unchecked(T * (uint)p[1] + (uint)p[2]);
@@ -302,10 +413,10 @@ public partial class MapDef {
                     o.Can = 0;
                     int at = 0;
                     foreach (int x in o.Deck) {
-                        if (May[x] == '-') continue;
+                        if (!CanLead(x)) continue;
                         int k = 0;
                         for (int i = 0; i < x; i++)
-                            if (May[i] != '-') k++;
+                            if (CanLead(i)) k++;
                         o.Can |= 1 << k;
                         if (May[x] == ' ') {
                             at = k;
@@ -313,6 +424,15 @@ public partial class MapDef {
                         }
                     }
                     if (DropItem >= 0) v[DropItem] = at;
+                    // the second one that can really fall
+                    if (Drop2 >= 0) {
+                        int sure = 0;
+                        foreach (int x in o.Deck)
+                            if (May[x] == ' ' && ++sure == 2) {
+                                v[Drop2] = Enumerable.Range(0, x).Count(CanLead);
+                                break;
+                            }
+                    }
                     break;
                 case 4:
                     v[p[1]] = I(ref s, p[2]);
@@ -360,13 +480,29 @@ public partial class MapDef {
                     break;
                     // Mob: three power-ups wobble in the cells, five rolls each time
                 case 9:
+                    o.Mid = s;
                     due[0] = p[1];
                     due[1] = p[2];
                     due[2] = p[3];
+                    int body = Body[o.Spawn], before = BodyAt[o.Spawn];
+                    int door = Vary != null && Ways[join][1] >= 0 ? DoorRolls : 0;
+                    if (Vary != null && Ways[join][0] == 1 && BodyOr[o.Spawn] >= 0) before = BodyOr[o.Spawn];
+                    int opens = Ways == null ? 0 : Ways[join][1];
+                    if (join == FirstWay) {
+                        body = FirstBody[o.Spawn];
+                        before = firstAt[o.Spawn];
+                        opens = firstDoor[o.Spawn];
+                    }
                     while (true) {
                         int a = 0;
                         for (int i = 1; i < 3; i++)
                             if (due[i] < due[a]) a = i;
+                        if (body > 0 && due[a] >= before) {
+                            while (body-- > 0) unchecked { s = s * 0x343FDu + 0x269EC3u; }
+                            body = 0;
+                        }
+                        if (door > 0 && due[a] >= opens)
+                            for (; door > 0; door--) unchecked { s = s * 0x343FDu + 0x269EC3u; }
                         if (due[a] >= p[4]) break;
                         double len = 2.5 + I(ref s, 32768) / 32768.0 * 2.5;
                         I(ref s, 1);
@@ -393,7 +529,26 @@ public partial class MapDef {
                     }
                     break;
             }
+        }
     }
+
+    // the chance of this way for body and door, among all ways at this spawn
+    public double Way(int spawn, int join) {
+        var w = Ways[join];
+        double door = Vary[spawn] / 100.0, first = FirstWay < 0 || FirstBody[spawn] <= 0 ? 0
+            : door * (MainCase[spawn] == 2 ? mainShare : 1 - mainShare);
+        if (join == FirstWay) return first;
+        double body = BodyOr[spawn] < 0 ? 1 - w[0] : w[0] == 1 ? Late : 1 - Late;
+        return body * (w[1] < 0 ? 1 - door : (door - first) * w[2] / 100.0);
+    }
+
+    // what happened with the first door in this way: 0 = shut until the key was picked, 1 = opened after your body appeared,
+    // 2 = opened before that
+    public int Case(Out o) { return Vary == null ? 0 : o.Join == FirstWay ? 2 : Ways[o.Join][1] >= 0 ? 1 : 0; }
+
+    // the tool takes an early door for granted at this spawn
+    public bool Early(int spawn) { return Vary != null && MainCase[spawn] > 0; }
+    public bool Main(Out o) { return Vary == null || Case(o) == MainCase[o.Spawn]; }
 
     static int Wait(ref uint s) { return (I(ref s, 32768) * 60 + 671744) >> 15; }
 
@@ -404,11 +559,15 @@ public partial class MapDef {
             Start(T, j, o);
             Rest(T, j, o);
             return o;
-        }).ToArray();
+        }).Where(o => Vary == null || Way(o.Spawn, o.Join) > 0).ToArray();
     }
 
-    public bool Meets(Out o, int[] masks) {
+    public bool Meets(Out o, int[] masks) { return Meets(o, masks, false); }
+
+    // "sure": only what doesn't depend on the body
+    bool Meets(Out o, int[] masks, bool sure) {
         for (int i = 0; i < masks.Length; i++)
+            if (!sure || (early >> i & 1) == 1)
             if (masks[i] != 0 && ((i == DropItem ? o.Can : 1 << o.Val[i]) & masks[i]) == 0) return false;
         return true;
     }
@@ -418,12 +577,20 @@ public partial class MapDef {
         int r = 0;
         bool rest = false, ok = true;
         for (int j = 0; j < Joins; j++) {
-            if (spawns != 0 || chr >= 0) {
+            if ((spawns != 0 || chr >= 0 || Body != null) && (j == 0 || Vary == null)) {
                 Start(T, j, o);
-                if (spawns != 0 && (spawns >> o.Spawn & 1) == 0 || chr >= 0 && chr != o.Char) continue;
+                if (spawns != 0 && (spawns >> o.Spawn & 1) == 0 || chr >= 0 && chr != o.Char) {
+                    if (Vary != null) return 0;
+                    continue;
+                }
             }
+            if (Vary != null && Way(o.Spawn, j) == 0) continue;
             if (any && (!rest || Moves)) {
-                Rest(T, j, o);
+                if (rest)
+                    Again(T, j, o);
+                else
+                    Rest(T, j, o);
+                if (Vary != null && j == 0 && !Meets(o, masks, true)) return 0;
                 ok = Meets(o, masks);
                 rest = true;
             }
@@ -454,6 +621,8 @@ public partial class MapDef {
         return string.Join(",", m.Items.Select((x, i) => masks[i] == 0 ? "" : x.Key + "=" + masks[i]).Where(x => x != "")
             .DefaultIfEmpty("-").ToArray());
     }
+
+    bool CanLead(int x) { return May[x] == ' ' || May[x] == '?' && !sureDrop; }
 
     public int Allowed(int i) { return i == BoxItem ? Starts.Sum(x => 1 << x) : Items[i].All; }
 

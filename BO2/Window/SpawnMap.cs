@@ -49,7 +49,6 @@ public class SpawnMap : MapPanel {
     }
 
     PointF At(int i) { return At(PaneOf(i), m.Spawns[i][0], m.Spawns[i][1]); }
-    public int Assumed;
 
     float R {
         get {
@@ -64,7 +63,7 @@ public class SpawnMap : MapPanel {
         }
     }
 
-    protected override void OnPaint(PaintEventArgs e) {
+    protected override void Draw(PaintEventArgs e) {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float r = R, c = 64 * K;
@@ -85,15 +84,15 @@ public class SpawnMap : MapPanel {
                             if (l.Value[0] > q[0] && l.Value[0] < q[2] && l.Value[1] > q[1] && l.Value[1] < q[3]) {
                                 var p = At(k, l.Value[0], l.Value[1]);
                                 g.FillRectangle(Brushes.Gray, p.X - 2, p.Y - 2, 4, 4);
-                                int w = TextRenderer.MeasureText(l.Key, small).Width;
-                                TextRenderer.DrawText(g, l.Key, small,
+                                int w = Look.MeasureText(l.Key, small).Width;
+                                Look.DrawText(g, l.Key, small,
                                     new Point((int)Math.Max(b.X, Math.Min(b.Right - w, p.X - w / 2)),
                                     (int)(p.Y + (p.Y > b.Bottom - 18 ? -16 : 2))), Pal.Dim);
                             }
                         g.ResetClip();
                         using (var pen = new Pen(Pal.Line)) g.DrawRectangle(pen, b.X, b.Y, b.Width, b.Height);
                         if (m.Panes[k].Key != "")
-                            TextRenderer.DrawText(g, m.Panes[k].Key + (Fixed ? "" : "  (mark all)"), small,
+                            Look.DrawText(g, m.Panes[k].Key + "  (mark all)", small,
                                 new Rectangle((int)b.X - 20, 4, (int)b.Width + 40, 16), Pal.Tx, TextFormatFlags.HorizontalCenter);
                     }
                     for (int i = 0; i < m.Spawns.Length; i++) {
@@ -111,21 +110,19 @@ public class SpawnMap : MapPanel {
                         bool on = (Marks >> i & 1) == 1;
                         using (var b = new SolidBrush(on ? Pal.On : Color.FromArgb(88, 96, 114)))
                             g.FillEllipse(b, p.X - r, p.Y - r, 2 * r, 2 * r);
-                        if (!on && (Assumed >> i & 1) == 1 && i != Expect)
-                            using (var n = new Pen(Pal.Guess, 1.5f) { DashStyle = DashStyle.Dot })
-                                g.DrawEllipse(n, p.X - r - 1, p.Y - r - 1, 2 * r + 2, 2 * r + 2);
+                        if (GroupOf != null && GroupOf[i] >= 0)
+                            using (var n = new Pen(SpawnGroup.Colors[GroupOf[i]], 2)) g.DrawEllipse(n, p.X - r, p.Y - r, 2 * r, 2 * r);
                         if (i == Expect)
                             using (var n = new Pen(Pal.Guess, 3))
                                 g.DrawEllipse(n, p.X - r - 1, p.Y - r - 1, 2 * r + 2, 2 * r + 2);
-                        TextRenderer.DrawText(g, (i + 1).ToString(), num,
+                        Look.DrawText(g, (i + 1).ToString(), num,
                             new Rectangle((int)Math.Round(p.X) - 14, (int)Math.Round(p.Y) - 9, 29, 18), Pal.Tx,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     }
                 }
     }
 
-    protected override void OnMouseDown(MouseEventArgs e) {
-        if (Fixed) return;
+    protected override void Down(MouseEventArgs e) {
         int hit = -1;
         double bd = 22 * 22;
         for (int i = 0; i < m.Spawns.Length; i++) {
@@ -135,6 +132,10 @@ public class SpawnMap : MapPanel {
                 bd = d;
                 hit = i;
             }
+        }
+        if (Clicked != null) {
+            if (hit >= 0) Clicked(hit);
+            return;
         }
         if (hit >= 0)
             Marks ^= 1 << hit;

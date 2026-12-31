@@ -5,20 +5,26 @@ WHAT IT DOES
 Black Ops 2 Zombies picks its random seed from your PC's uptime, in milliseconds, at the
 moment the map loads. The tool notes when you press your restart key, you mark what you
 see, and it works out the seed. Then it tells you what is coming:
-  Buried           order of the power-ups, signs to punch, maze walls, box after a teddy
+  Buried           order of the power-ups, signs for Richtofen and Maxis, box after a teddy
   Die Rise         where the buildable parts are, and the tower order
-  Origins          shield, drone and staff parts, records, torches, first snow, box, drops
+  Origins          master record, fire torches, records, Wind Staff rings, box, drops
   Mob of the Dead  drop cycle, master key side, Nixie code, shield and acid parts
   TranZit          Jet Gun parts, drop cycle, and the other parts
-A restart timer can also tell you when to press for the start you want.
 
-NOT CHECKED IN THE GAME YET: Origins, Mob of the Dead and TranZit come from the game's
-scripts only. The pages say so too. Don't trust a KEEP there for a real run yet. A name
-with (?) was guessed from the position, so go by the map.
+Origins was checked in 16 solo restarts and everything was right in all of them. 5 of these came
+after the last correction. The hits for the Wind Staff rings were compared in 4 of them. As on
+TranZit, the first load of the map from the menu differs, so restart once.
+TranZit was checked in 11 solo restarts: spawn, character, parts and drops were right in all
+of them. The first load of the map from the menu gives something else, so restart once.
+On both maps a name with (?) was guessed from the position, so go by the map.
+Mob of the Dead was checked in 80 solo loads. Spawn, box, drops and parts were right in all
+of them. Key side and Nixie code depend on when you open the first door (see THE FIRST DOOR
+below). No load started at spawn 10, so key side and code are less certain there.
 
 WHAT IT DOESN'T DO
 It doesn't read or change the game, press keys for you, or use the internet. It only
-checks whether your restart key and your four marking keys are down, and reads the PC's
+checks whether your restart key and your marking keys are down (five on Buried and Origins,
+four or five on Die Rise and TranZit, four on Mob of the Dead), and reads the PC's
 clock. Check the rules before you use it for a record or leaderboard run.
 
 WHAT YOU NEED
@@ -30,9 +36,8 @@ WHAT YOU NEED
 START IT
   1. Unzip it to a normal folder, such as Documents. Don't run it from inside the zip.
   2. Double-click "BO2 RNG Tool.exe".
-  3. Pick your restart key at the top left. It must be the key you bound in the game.
-     F2 to F5 are also the marking keys on Origins. If you pick one of them here, that
-     marking key moves to another one. The bottom of the Origins page shows which.
+  3. Click the button next to "Your fast_restart key" and press the key you bound in the
+     game.
   4. Pick the map at the top left.
 Windows may warn that the publisher is unknown, because the program isn't signed. Only go
 on if you got it from someone you trust. If you'd rather not, leave it, or build it
@@ -40,13 +45,45 @@ yourself from the source. Please don't switch off your virus protection for it.
 If the tool doesn't notice your key and the game runs as administrator, run the game
 normally instead.
 
+SETTING A KEY
+Click the button that shows the key. It says "Press a key...". Then press the new one.
+  - Nearly every key works, also numpad, arrows, left or right Shift, Ctrl and Alt, and
+    mouse buttons 3, 4 and 5. Not the left and right mouse button, Esc, the Windows key,
+    Print Screen, Pause and media keys.
+  - Esc, a click anywhere else, another window or 10 seconds without a key: the old key
+    stays.
+  - While it waits, no press counts as a restart or a mark.
+  - Is the key already used? The tool says for what and offers to swap the two.
+  - Turn off, next to a waiting marking key, switches that marking key off.
+  - Numpad keys are different keys with Num Lock off. Set them the way you play.
+
+THE WINDOW
+  - Move it: drag any empty spot, a text or the top strip.
+  - Resize it: drag an edge or a corner. Everything on it grows or shrinks along, and the
+    shape stays. Normal size, at the bottom, puts the size back.
+  - The three buttons at the top right: minimize, fill the screen, close. A double click on
+    an empty spot fills the screen too, and a second one goes back.
+  - Transparency, at the bottom: slide it to see the game through the window. It stops at
+    80%, so you can always find the window again. Clicks still land on the window, not on the
+    game behind it. Use Stay on top with it, and run the game in a window or borderless.
+  - Size, transparency and place are remembered. If a map's page is wider than your screen,
+    it is shown smaller there, and the next map has your size again.
+  - Lost it, or too see-through? Click it in the taskbar, press Alt + Space and pick "Normal
+    size and place, not see-through". A window that would open outside every screen comes
+    back to the middle by itself.
+
 YOUR SETTINGS
 The tool keeps two small text files next to itself:
-  buried_rng_delay.txt   keys, map, saved runs and restart rules, for all maps
-  buried_rng_timer.txt   restart timer: what you want, and your timed presses
-Used the older script version (buried_rng_tool.ps1)? Copy these two files from its folder
-to this one and everything carries over. Use only one of the two versions after that: they
-don't share their settings.
+  buried_rng_delay.txt   keys, map, saved runs, spawn groups, your own names and what you
+                         assume, for all maps
+  bo2_tool_window.txt    size, transparency and place of the window
+Updated from an older version? buried_rng_timer.txt belonged to the restart timer, which 1.9.0
+no longer has. The tool neither reads nor changes it, so you can keep it or delete it.
+Rules that the pages no longer have (TranZit's "I restart unless", and CO2, cooker and handle on
+Die Rise) do nothing any more. Their lines stay in the file.
+Used the older script version (buried_rng_tool.ps1)? Copy
+buried_rng_delay.txt from its folder to this one and your runs and keys carry over. Use only
+one of the two versions after that: they don't share their settings.
 
 TEACH IT YOUR RESTART DELAY (do this first)
 Every PC needs a few milliseconds between the key press and the new seed. Until the tool
@@ -56,7 +93,7 @@ of their own.
   1. Pick Die Rise. In the game, restart Die Rise with your key.
   2. On the map, click where you spawned (every spot it could be). Pick your character.
   3. Under Additional information, mark where each part really was. Leave the ones you
-     didn't check on Not checked.
+     didn't check unmarked.
   4. Press Add run to calibration before you restart again.
   5. Do this for 3 to 5 restarts. "Give or take" under 10 ms is good.
 On the other maps a run can be added only when exactly one seed fits.
@@ -64,47 +101,162 @@ On the other maps a run can be added only when exactly one seed fits.
 EVERY RESTART
 Restart with your key and enter your spawn and character. The page says keep or restart.
 If it only shows a best guess, enter more. On Die Rise the compressor helps a lot, on
-Buried the first drop. "I restart unless" is your own rule: say what has to be there, and
-the tool takes it for granted in every game you keep.
+Buried your character and the first drop, on TranZit the switch panel. "I restart unless" on
+Origins is your own rule: say what has to be there, and the tool takes it for granted in
+every game you keep. On Die Rise that is "Assume, restart if not".
 
-ORIGINS: MARKING KEYS
-Four keys, F2 to F5 at first, stand for options 1 to 4 of whatever comes next. They work
-while the game is in front, and the next step moves up by itself: who you are, the side
-you spawned on, which of its two spots, first box, shield top, ice record.
-  - The page always shows which key means what.
-  - Key 4 skips a step that has fewer than four choices. Hold it to go back one step.
-  - Change the keys at the bottom of the page. Order changes the order of the steps.
+BURIED
+The page assumes you only play from spawn 2, 5, 6, 7 or 8, so the map shows just that half.
+About half of all restarts start there. Full map, at the top, switches to the whole map with
+all ten spawns (see below).
+  1. Mark your spawn, who you are, and your first drop once you see it.
+  2. The page shows the order of the drops and the three signs to punch, for Richtofen and
+     for Maxis. Any order of the three is fine. The signs are picked while the map loads, so
+     nothing you do changes them.
+  - Five marking keys do step 1 while the game is in front. F2 to F6 at first:
+      your spawn    2, 8, 5, 7, 6
+      who you are   Russman, Stuhlinger, Misty, Marlton
+      first drop    Nuke, Insta-Kill, Max Ammo, Double Points
+    Hold key 4 to go back one step.
+  - Leave the first drop unmarked until you see it. Click a marked one again to take it back.
+  - Carpenter only drops while 5 windows have no boards left. The game skips it otherwise, so
+    it stands in the order in quotes, without a number. If one does drop, don't mark it: mark
+    the next power-up. The order of the other four stays the same.
+  - Fire Sale isn't shown. It can't drop before the box has moved.
+  - "Keep only if Max Ammo is drop number" counts neither of those two.
+  - To change a key, click it and press the new one. You can use number keys, but the game
+    sees them too and switches weapons.
+  - Keys 1 to 4 are the same ones as on Origins and Mob of the Dead. Key 5 is used
+    here, on Origins, and on Die Rise and TranZit if you have five spawn groups.
+  - Started somewhere else? Restart, or press Not this game and mark your spawn on the whole
+    map. That lasts until the next restart.
+  - RESTART: NOT YOUR START means none of your usual delays gives one of the five spawns.
+  - Full map: nothing is assumed, so mark your spawn in every game, by clicking it on the map.
+    The four marking keys there do the rest: who you are, then the first drop. Hold key 4 to go
+    back one step. Click Full map again for the half map. What you marked stays, except a spawn
+    that the half map doesn't have. The tool remembers which of the two you use.
+  - Forget delay takes away every saved run of every map, so it asks first: click it twice.
+
+DIE RISE
+Mark your spawn and character under 1, and what you saw under Additional information. The
+answer is under 3.
+  - Your marking keys, F2 to F5 at first, go through it in this order while the game is in
+    front: your spawn group (only if you made groups), who you are, then each part from top
+    to bottom. For a part, key 1 is the left button and key 2 the right one. Key 4 skips the
+    part. Hold key 4 to go back one step. The page shows what the keys do next.
+  - Spawn groups: press Groups, pick a group, then click its spawns. Up to five groups, with a
+    name if you like. Marking a group means you spawned on one of its spots. You can still
+    click single spots. No groups takes them all away. Saved runs keep the spots themselves,
+    so changing a group later doesn't change them.
+    With five groups key 5 is the fifth, and key 4 is the fourth. A spawn step can be skipped
+    with key 4 only if you have three groups or fewer.
+  - Each part has a button for each of its two places. Click the marked one again to clear it.
+  - The door, bellows, compressor and whistle can be assumed: under 3, at "Assume, restart if
+    not", pick Ask me, or Always and one of the two places. An assumed part is filled in after
+    every restart, says "assumed" under its name, and your keys pass over it. Mark the other
+    place under 2 and the page says restart. Not true this game drops all of them until the
+    next restart. These are right turns them into marks of your own.
+  - If no seed fits, the page names the assumption that is in the way.
+  - Assumed parts are never saved in a calibration run. Only what you marked yourself counts.
+  - Drag a part by its name to change the order. Your keys follow it. Normal order puts it back.
+
+ORIGINS: WHAT YOU GET
+On the third card, for the seed that fits best:
+  - Master record, and the fire, wind and lightning records: where each one lies.
+  - Fire torches: the numbers of the four to light, as on the signs in the church, and what
+    they are next to. The order doesn't matter, but all four have to burn at the same time and
+    each goes out after a while. No. 4 is always one of them.
+  - Wind ring hits: how often to shoot each ring with the Wind Staff, smallest ring first.
+Green is sure, orange has its chance next to it. All of this is fixed when the map loads, and
+nothing you do changes it.
+Spawn and character alone often leave two or three seeds. Mark where the box starts, and your
+first drop when you see it: then nearly always one is left.
+
+ORIGINS: YOUR MARKS
+The second card has a row for each thing you mark. At first that is the box, shield top, ice
+record and first drop.
+  - Add or remove marks opens the list: shield and drone parts, records, shovels, Wunderfizz,
+    fire torches and weather. Blue ones have a row. Taking one off also clears its mark. Box
+    and first drop always stay.
+  - Click a place if the item is there, click it again to clear it, right-click if you looked
+    and it isn't. Green is likely, the brighter the surer.
+  - Drag a row by its name to change the order. Your keys follow it. Normal order puts it back.
+  - Rename places: your own names, for the rows and for the answers on the third card. An
+    empty box brings the first name back. Saved runs don't change.
+  - Map, next to a row, shows its places on the map.
+  - Drone and shield parts and the Wunderfizz only fit after a restart, not on the first load.
+The keys, F2 to F6 at first, stand for the buttons of whatever comes next, from left to right.
+They work while the game is in front: who you are, the side you spawned on, which of its two
+spots, then your rows from top to bottom.
+  - The page always shows which key means what. To change a key, click it at the bottom.
+  - Key 4 skips a row with fewer than four buttons. Hold it to go back one step.
+  - Key 5 is only for Zombie Blood as the first drop. That row can't be skipped with a key, so
+    keep it last. Fire Sale has no key: it can't drop before the box has moved.
   - The game sees these keys too, so pick keys it doesn't use.
-With the mouse: click a place if the item is there, right-click if you looked and it
-isn't. Green is likely, the brighter the surer. Helps most next says what to look at.
+Helps most next says which of your rows to look at. Always the same character? Click the name
+under Fill in after every restart. Ask me turns it off.
 
-MOB OF THE DEAD AND TRANZIT
-Mark your spawn and character. On TranZit also mark which bus part is at the depot, or
-None. Assume my spawn saves a click: choose the spot you always wait for. If you are
-somewhere else, click your real spot or press Not there this game, because the tool can't
-always notice it.
+MOB OF THE DEAD
+The page assumes you wait for spawn 4, 5, 7 or 8 (the M14 end) with the master key on the
+shower side, so it asks for neither.
+  1. Mark who you are.
+  2. Mark your first drop, right below. Click it again to take it back. The second drop is
+     optional: it opens once the first is marked and narrows the seed further.
+  3. If you can, mark one digit of the Nixie code. That helps most.
+  - The marking keys do 1 and 2 while the game is in front, F2 to F5 at first: first who you
+    are, then the first and second drop: Nuke, Insta-Kill, Max Ammo or Double Points. Hold
+    key 4 to go back one step. They are the same keys as on Origins. Click one to change it.
+  - Fire Sale isn't a choice: it can't drop before the box has moved. If it stands first in the
+    cycle, your first drop is the one after it, and the page counts it that way. The same
+    goes for the second drop.
+  - RESTART: NOT YOUR START means none of your usual delays gives such a start.
+  - It can't always notice a different start. If your spawn or the key is somewhere else,
+    restart, or press Not this game and mark your spawn. That lasts until the next
+    restart.
+  - Assumed things are never saved with a run.
+  - THE FIRST DOOR: opening it changes key side and Nixie code, and so does the moment. The
+    game picks both about 1 second after you get control. The large answer counts on this:
+      Spawn 4: opened before your body appears on the ground. Jump as you get control and open
+      the door at 0.3 to 0.35 seconds. Even earlier often gives another code.
+      Spawn 8: also before your body appears. Hold use as you get control, so that it opens by
+      0.1 seconds.
+      Spawns 5 and 7: opened after your body appears, 0.5 to 0.95 seconds after you get
+      control.
+    The page says which spawn and which moment the large code belongs to. If the door went
+    another way, the small line under the code counts: "after body", "before body", "after
+    1 s", or "shut" at spawn 5. Not sure which it was? Mark the first Nixie digit, it usually
+    settles it. Before your body at spawn 7 hasn't been measured.
+    At spawn 5 the door was still shut when the code was picked in every logged load, and in
+    19 of 20 the code was the one without a door. There the line "Door shut" was the right one.
+    The other cases come from the game's log too: before the body, 6 of 6 loads fit at spawns
+    4 and 8. After the body, 15 of 16 fit at 4, 7 and 8. One at spawn 7 fits nothing yet.
 
-RESTART TIMER
-  1. Press Restart timer and choose what you want.
-  2. Pick a moment from the list, or Try within 10 seconds.
-  3. Press your restart key on the long beep, when it says GO.
-  4. Enter what you see under What you got to check the result.
-After 5 timed presses it corrects for you being early or late. Practice, 10 seconds counts
-too, but your key still restarts the game if the game has focus.
-
-THE HONEST ODDS (simulated)
-Hitting one exact millisecond is about 1 in 40 if your presses vary by 15 ms. So the tool
-aims where many seeds nearby are good. With the best moment in 5 minutes:
-  Buried, Max Ammo as first drop      49%   (random restart 25%)
-  Buried, all four drops in order     18%   (random restart 4%)
-  Die Rise, one full tower order      18%   (random restart 4%)
-Steadier presses help the most.
+TRANZIT
+The answer counts after a restart, not on the first load of the map from the menu.
+Mark your spawn, your character and which bus part is at the depot, or None. The switch
+panel in the power room and your first drop narrow it down further. While more than one seed
+is left, the two shield parts at the diner can be marked too.
+  - Your marking keys, F2 to F5 at first, go through it in this order while the game is in
+    front: your spawn group (only if you made groups), who you are, the depot, the switch
+    panel, the first drop, the shield parts. Keys 1 to 4 are the buttons from left to right,
+    for who you are from top to bottom. Key 4 skips a row with fewer than four buttons. Hold
+    key 4 to go back one step.
+  - Spawn groups work as on Die Rise. TranZit has its own.
+  - Map, next to a row, shows its places on the map.
+  - Always, at "assume the switch panel is at", fills the panel in after every restart. It is
+    never saved with a run. If no seed fits with it, the page says so and leaves it out.
+  - Keep the run only if Max Ammo is drop number: switch off the numbers you don't want. The
+    page then says keep, restart, or how likely it is good. It counts every power-up, but not
+    Carpenter: the game skips that one unless 5 windows are open, so it stands in the order in
+    quotes, without a number. If one does drop, don't mark it: mark the next power-up. Fire
+    Sale can't drop on TranZit.
+  - Rename places: your own names for the places of the parts. They show everywhere on the
+    page. An empty box brings the first name back. Saved runs don't change.
 
 IF SOMETHING IS OFF
   - "No seed fits" or "Nothing fits": check what you entered. One wrong entry is enough.
   - A run was wrong: press Undo last.
   - It forgets everything: the folder is write-protected. Move it to Documents.
   - Start over: close the tool and delete the two text files.
-  - The window doesn't fit: lower the display scale in Windows settings. The Origins and
-    timer pages are 1340 pixels wide.
-  - Sharing it: leave out the two text files, they are your own runs.
+  - The window is too large or too small: drag a corner (see THE WINDOW).
+  - Sharing it: leave out the text files, they are your own runs.

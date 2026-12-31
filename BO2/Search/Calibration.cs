@@ -19,6 +19,7 @@ public partial class Helper {
 
     // what you enter by hand doesn't turn the map away from the spawns
     void Marked() {
+        FixDrops();
         marking = true;
         Solve();
         marking = false;
@@ -29,68 +30,69 @@ public partial class Helper {
             ShowMarks();
             return;
         }
-        if (dropT != null) One(dropT, saw.Drop + 1);
+        if (dropT != null) One(dropT, saw.Drop);
         if (partT == null) return;
-        for (int i = 0; i < 7; i++) One(partT[i], saw.Parts[i] + 1);
-        if (compT != null) One(compT, saw.Parts[2]);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 7; i++) {
+            int part = RulePart[i], need = Needs(i);
             bool a = Assumed(i);
-            var t = partT[RulePart[i]];
-            int need = Needs(i);
-            for (int k = 0; k < 2; k++) t[k + 1].Frame(a && k == need);
-            t[0].Text = a ? "Assumed" : "Not checked";
-            t[0].Set(t[0].Sel && !a);
-            t[0].Frame(a);
-            if (i == 1 && compT != null) {
-                for (int k = 0; k < 2; k++) compT[k].Frame(a && k == need);
-                lComp.Text = a ? "Compressor there?  (assumed)" : "Compressor in the spawn room?";
-                lComp.ForeColor = a ? Pal.Guess : Pal.Dim;
-            }
+            One(partT[part], saw.Parts[part]);
+            for (int k = 0; k < 2; k++) partT[part][k].Frame(a && k == need);
+            takenL[part].Visible = a;
         }
         bool on = Assuming;
-        tOff.Visible = tRight.Visible = on;
-        if (lAssumed != null) lAssumed.Visible = on;
-    }
-
-    void More(Panel p) {
-        L(p, "The more you enter here, the better it can pin down your seed. Mark where the parts really were.", 14, 38, 338, 34,
-            8.5f, Pal.Dim, false);
-        var t = new Tog[7][];
-        for (int i = 0; i < 7; i++) {
-            int q = i, y = 82 + 51 * i;
-            L(p, Rise.PartNames[i], 14, y, 200, 20, 9.5f, Pal.Tx, false);
-            t[i] = new Tog[3];
-            for (int k = 0; k < 3; k++) {
-                int v = k - 1;
-                Action set = delegate {
-                    saw.Parts[q] = v;
-                    ShowSaw();
-                    Marked();
-                };
-                t[i][k] = k == 0 ? T(p, "Not checked", 266, y, 86, 19, set)
-                    : T(p, Rise.Spots[i][v], 14 + 171 * v, y + 21, 167, 25, set);
-                t[i][k].Font = new Font("Segoe UI", k == 0 ? 8f : 8.5f);
-            }
-        }
-        partT = t;
-        Calibrate(p, 448);
+        if (tOff != null) tOff.Visible = on || hasPress && Broken != "";
+        if (tRight != null) tRight.Visible = on;
+        ShowKeys();
     }
 
     void Calibrate(Panel p, int y) {
         tAdd = T(p, "Add run to calibration", 14, y, 204, 30, SaveCal);
         tAdd.BackColor = Pal.Good;
         tUndo = T(p, UndoText, 224, y, 128, 30, Undo);
-        if (!Core.DR) {
-            lOne = L(p, "", 14, y + 38, 338, 52, 9, Pal.Tx, false);
-            y += 56;
-        }
-        lDelay = L(p, "", 14, y + 40, 338, 54, 9, Pal.Tx, false);
-        lCal = L(p, "", 14, y + 98, 338, 80, 9, orange, false);
+        lDelay = L(p, "", 14, y + 38, 338, 54, 9, Pal.Tx, false);
+        lCal = L(p, "", 14, y + 96, 338, 82, 9, orange, false);
         T(p, "Forget delay (all maps)", 14, 634, 170, 24, delegate {
             Forget();
             Tell("Forgot every added run, for all maps.");
         });
         ShowSaw();
+    }
+
+    // the other maps have no third part, or no room there: three buttons, one line and the delay under the answers. A message takes the
+    // place of the line
+    void CalibrateSmall(Panel p, int y, int w = 338) {
+        tAdd = T(p, "Add run to calibration", 14, y, 142, 26, SaveCal);
+        tAdd.BackColor = Pal.Good;
+        tUndo = T(p, UndoText, 160, y, 104, 26, Undo);
+        // it takes every run of every map, so it asks first
+        Tog f = null;
+        f = T(p, "Forget delay", 268, y, 84, 26, delegate {
+            if (f.Text != "Sure?") {
+                f.Text = "Sure?";
+                f.BackColor = Pal.Bad;
+                Tell("This forgets every added run, for all maps. Click again to do it, or move the mouse away.");
+                return;
+            }
+            f.Text = "Forget delay";
+            f.BackColor = Pal.Btn;
+            Forget();
+            Tell("Forgot every added run, for all maps.");
+        });
+        f.MouseLeave += delegate {
+            if (f.Text != "Sure?") return;
+            f.Text = "Forget delay";
+            f.BackColor = Pal.Btn;
+            Tell("");
+        };
+        foreach (var t in new[] { tAdd, tUndo, f }) t.Font = new Font("Segoe UI", 8.25f);
+        lFrom = L(p, "", 14, y + 73, w, 16, 8.25f, Pal.Dim, false);
+        var one = lOne = L(p, "", 14, y + 28, w, 45, 8.25f, Pal.Tx, false);
+        var cal = lCal = L(p, "", 14, y + 28, w, 45, 8.25f, orange, false);
+        cal.Visible = false;
+        cal.TextChanged += delegate {
+            cal.Visible = cal.Text != "";
+            one.Visible = cal.Text == "";
+        };
     }
 
     // Only the 20 newest of them count; older ones stay in the file and come back after an undo. A map's own runs go before
@@ -154,21 +156,20 @@ public partial class Helper {
         if (!hasPress)
             t = "To add a run, restart with your key, then enter what you see.";
         else if (!Entered)
-            t = (Core.M > 1 ? "Enter your spawn, character and a few marks." : hi > 60
+            t = (TakeStart && Core.M > 1 ? "Enter your character and two or three marks." : Core.M > 1 ? "Enter your spawn, character and a few marks." : hi > 60
                 ? "Enter your spawn, character and first drop." : "Enter your spawn and first drop.")
                 + " A run counts once 1 seed is left " + r + ".";
         else {
             var s = Saw();
             int n = Seeds(s, shift, lo, hi).Length;
             ok = n == 1;
-            var more = new[] { s.Spawns == 0 ? "spawn" : "", s.Char < 0 ? "character" : "", Core.M > 1
-                ? (s.Marks.Where((x, i) => x == 0 && Def.Items[i].Has('q')).Any() ? "another mark" : "") : s.Drop < 0
+            var more = new[] { s.Spawns == 0 && !(TakeStart && Core.M > 1) ? "spawn" : "", s.Char < 0 ? "character" : "", Core.M > 1
+                ? ((Core.M == 4 ? Depot < 0 || BusClues.Any(k => s.Marks[Def.Find(k)] == 0) : s.Marks.Where((x, i) => x == 0 && Def.Items[i].Has('q')).Any()) ? "another mark" : "") : s.Drop < 0
                 ? "first drop" : "" }.Where(x => x != "").ToArray();
-            string add = more.Length == 0 ? (Core.M > 1 ? "Mark more on the right." : "Nothing left to enter.")
+            string add = more.Length == 0 ? (Core.M > 2 ? "Nothing left to mark here." : Core.M > 1 ? "Mark more on the right." : "Nothing left to enter.")
                 : ("Add your " + string.Join(" or ", more) + ".").Replace("your another", "another");
             t = ok ? "1 of 1: only one seed fits with a delay " + r + "." : Found && n > 1 ? "Can't be added yet: " + n
-                + " seeds fit " + r + ". " + (Timed ? ""
-                : "Runs are judged over that wider range, so a wrong delay can't confirm itself. ") + add : Found && n == 0
+                + " seeds fit " + r + ". " + "Runs are judged over that wider range, so a wrong delay can't confirm itself. " + add : Found && n == 0
                 ? "Can't be added: a run must have a delay " + r + ", and this one took " + DelayOf(cands[0]) + " ms." : n == 0
                 ? "No seed fits with a delay " + r + ". Check your entries."
                 + (Settled(Learned(false)) ? "" : " If they are right, add runs on Die Rise first.") : n
